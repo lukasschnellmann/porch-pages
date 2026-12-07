@@ -208,7 +208,7 @@ cmd_requests() {
 }
 
 cmd_approve() {
-  [[ $# -eq 1 ]] || usage
+  [[ -n $admin_host && $# -eq 1 ]] || usage
   check_person "$1"
   [[ -n $users_file && -f $users_file ]] || die "PAGES_USERS_FILE is not set."
   grep -qE "^  $1 = " "$users_file" && die "$1 is already in $users_file."
