@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - run: nix flake check -L
+
+  client:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bash: /bin/bash
+          - os: windows-latest
+            bash: bash
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PAGES_TEST_BASH: ${{ matrix.bash }}
+      BATS_LIB_PATH: ${{ github.workspace }}/.bats
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install bats
+        run: |
+          git clone -q --depth 1 --branch v1.14.0 https://github.com/bats-core/bats-core .bats/bats-core
+          git clone -q --depth 1 --branch v0.3.0 https://github.com/bats-core/bats-support .bats/bats-support
+          git clone -q --depth 1 --branch v2.2.4 https://github.com/bats-core/bats-assert .bats/bats-assert
+
+      - name: Versions
+        run: |
+          "$PAGES_TEST_BASH" --version | head -n 1
+          rsync --version 2>&1 | head -n 1 || echo "no rsync"
+
+      - run: .bats/bats-core/bin/bats tests/client.bats
