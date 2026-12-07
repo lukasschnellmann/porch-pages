@@ -34,6 +34,21 @@
           fi
           touch $out
         '';
+
+      tests =
+        pkgs.runCommand "pages-tests" {
+          nativeBuildInputs = with pkgs; [
+            (bats.withLibraries (p: [p.bats-assert p.bats-support]))
+            coreutils
+            findutils
+            gnugrep
+            jq
+            util-linux
+          ];
+        } ''
+          bats ${self}/tests
+          touch $out
+        '';
     });
 
     devShells = forAllSystems (pkgs: {
