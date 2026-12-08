@@ -1,5 +1,5 @@
 {
-  description = "pages: publish static sites to a homelab over SSH";
+  description = "porch-pages: publish static sites to a homelab over SSH";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
