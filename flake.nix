@@ -43,6 +43,7 @@
             findutils
             gnugrep
             jq
+            rrsync
             rsync
             util-linux
           ];

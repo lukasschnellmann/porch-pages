@@ -5,7 +5,7 @@ bats_load_library bats-assert
 
 SERVER=$BATS_TEST_DIRNAME/../server/pages-server.sh
 
-setup() {
+setup_server() {
   root=$BATS_TEST_TMPDIR/srv
   export people=$root/pages/people
   export names=$root/pages/names
@@ -40,4 +40,8 @@ site_with_staging() {
 assert_link() {
   [[ -L $1 ]] || fail "$1 is not a symlink"
   assert_equal "$(readlink "$1")" "$2"
+}
+
+setup() {
+  setup_server
 }
