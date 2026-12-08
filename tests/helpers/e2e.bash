@@ -5,10 +5,10 @@ load helpers/server
 
 PAGES=$BATS_TEST_DIRNAME/../bin/pages
 
-setup() {
+setup_e2e() {
   setup_server
   rrsync=$(command -v rrsync)
-  unset PAGES_ADMIN_HOST PAGES_INTERNAL_DOMAIN PAGES_USERS_FILE PAGES_REQUESTS PAGES_TTY
+  unset PAGES_ADMIN_HOST PAGES_INTERNAL_DOMAIN PAGES_USERS_FILE PAGES_REQUESTS PAGES_TTY PAGES_SITES PAGES_PREVIEWS PAGES_RESERVED
   export PAGES_HOST=pages-test PAGES_DOMAIN=pages.test PAGES_STATIC_DOMAIN=static.test
   export E2E_PERSON=anna E2E_MAX_FILE=20
 
@@ -22,7 +22,11 @@ while [[ $1 == -* ]]; do
   [[ $1 != -o ]] || shift
   shift
 done
+host=$1
 shift
+if [[ $host == admin-test ]]; then
+  exec bash -c "$*"
+fi
 export SSH_ORIGINAL_COMMAND="$*"
 exec bash "$server" "$E2E_PERSON" 100 "$E2E_MAX_FILE" false
 EOF
@@ -48,4 +52,8 @@ answer() {
 
 tree() {
   (cd "$1" && find . -type f | LC_ALL=C sort)
+}
+
+setup() {
+  setup_e2e
 }

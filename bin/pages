@@ -16,9 +16,9 @@ users_file=${PAGES_USERS_FILE:-}
 internal_domain=${PAGES_INTERNAL_DOMAIN:-}
 public_domain=${PAGES_DOMAIN:-pages.schnellmanns.ch}
 static_domain=${PAGES_STATIC_DOMAIN:-static.schnellmanns.ch}
-sites=/srv/sites
-previews=/srv/static
-reserved=/etc/homelab/reserved-sites
+sites=${PAGES_SITES:-/srv/sites}
+previews=${PAGES_PREVIEWS:-/srv/static}
+reserved=${PAGES_RESERVED:-/etc/homelab/reserved-sites}
 
 usage() {
   cat >&2 <<EOF
