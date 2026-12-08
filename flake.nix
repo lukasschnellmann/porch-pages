@@ -7,9 +7,75 @@
     self,
     nixpkgs,
   }: let
+    inherit (nixpkgs) lib;
     systems = ["x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin"];
-    forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    version = builtins.head (builtins.match ".*\nversion=([^\n]+)\n.*" (builtins.readFile ./bin/pages));
+
+    mkPagesServer = pkgs: {
+      people,
+      names,
+      protected,
+      previews,
+      domain,
+      staticDomain,
+    }:
+      pkgs.writeShellApplication {
+        name = "pages-server";
+        runtimeInputs = with pkgs; [coreutils findutils rsync util-linux];
+        text =
+          ''
+            people=${lib.escapeShellArg people}
+            names=${lib.escapeShellArg names}
+            protected=${lib.escapeShellArg protected}
+            previews=${lib.escapeShellArg previews}
+            rrsync=${pkgs.rrsync}/bin/rrsync
+            pages_files=${pkgs.writers.writePython3 "pages-files" {flakeIgnore = ["E501"];} (builtins.readFile ./server/pages-files.py)}
+            domain=${lib.escapeShellArg domain}
+            static_domain=${lib.escapeShellArg staticDomain}
+          ''
+          + builtins.readFile ./server/pages-server.sh;
+      };
+
+    testInputs = pkgs:
+      with pkgs; [
+        (bats.withLibraries (p: [p.bats-assert p.bats-support]))
+        coreutils
+        findutils
+        gawk
+        gnugrep
+        gnutar
+        jq
+        python3
+        rrsync
+        rsync
+      ];
   in {
+    lib = {inherit mkPagesServer;};
+
+    packages = forAllSystems (pkgs: {
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.pages;
+      pages = pkgs.stdenvNoCC.mkDerivation {
+        pname = "pages";
+        inherit version;
+        src = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.unions [./bin/pages ./completions];
+        };
+        nativeBuildInputs = [pkgs.makeWrapper];
+        buildInputs = [pkgs.bash];
+        installPhase = ''
+          install -Dm755 bin/pages $out/bin/pages
+          install -Dm644 completions/pages.fish $out/share/fish/vendor_completions.d/pages.fish
+          wrapProgram $out/bin/pages --prefix PATH : ${lib.makeBinPath (with pkgs; [coreutils findutils gawk gnugrep gnutar jq openssh])}
+        '';
+        meta = {
+          description = "Publish static sites to a homelab over SSH";
+          mainProgram = "pages";
+        };
+      };
+    });
+
     formatter = forAllSystems (pkgs:
       pkgs.writeShellApplication {
         name = "fmt";
@@ -20,54 +86,45 @@
         '';
       });
 
-    checks = forAllSystems (pkgs: {
-      lint =
-        pkgs.runCommand "pages-lint" {
-          nativeBuildInputs = with pkgs; [alejandra shellcheck shfmt];
-        } ''
-          cd ${self}
-          alejandra --check --quiet .
-          shfmt --diff .
-          mapfile -t scripts < <(shfmt --find .)
-          if ((''${#scripts[@]})); then
+    checks = forAllSystems (pkgs:
+      {
+        lint =
+          pkgs.runCommand "pages-lint" {
+            nativeBuildInputs = with pkgs; [alejandra shellcheck shfmt];
+          } ''
+            cd ${self}
+            alejandra --check --quiet .
+            shfmt --diff .
+            mapfile -t scripts < <(shfmt --find .)
             shellcheck "''${scripts[@]}"
-          fi
+            touch $out
+          '';
+
+        package = pkgs.runCommand "pages-package" {} ''
+          ${self.packages.${pkgs.stdenv.hostPlatform.system}.pages}/bin/pages --version | grep -qx "pages ${version}"
+          test -f ${self.packages.${pkgs.stdenv.hostPlatform.system}.pages}/share/fish/vendor_completions.d/pages.fish
           touch $out
         '';
+      }
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+        server = mkPagesServer pkgs {
+          people = "/srv/pages/people";
+          names = "/srv/pages/names";
+          protected = "/srv/pages/protected";
+          previews = "/srv/static";
+          domain = "pages.example.com";
+          staticDomain = "static.example.com";
+        };
 
-      tests =
-        pkgs.runCommand "pages-tests" {
-          nativeBuildInputs = with pkgs; [
-            (bats.withLibraries (p: [p.bats-assert p.bats-support]))
-            coreutils
-            findutils
-            gnugrep
-            jq
-            rrsync
-            python3
-            gnutar
-            rsync
-            util-linux
-          ];
-        } ''
+        tests = pkgs.runCommand "pages-tests" {nativeBuildInputs = testInputs pkgs;} ''
           bats ${self}/tests
           touch $out
         '';
-    });
+      });
 
     devShells = forAllSystems (pkgs: {
       default = pkgs.mkShell {
-        packages = with pkgs; [
-          (bats.withLibraries (p: [p.bats-assert p.bats-support]))
-          alejandra
-          jq
-          python3
-          gnutar
-          rrsync
-          rsync
-          shellcheck
-          shfmt
-        ];
+        packages = testInputs pkgs ++ (with pkgs; [alejandra shellcheck shfmt]);
       };
     });
   };
