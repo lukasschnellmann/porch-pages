@@ -43,7 +43,7 @@ EOF
 }
 
 setup() {
-  unset PAGES_ADMIN_HOST PAGES_INTERNAL_DOMAIN PAGES_USERS_FILE PAGES_REQUESTS
+  unset PAGES_ADMIN_HOST PAGES_INTERNAL_DOMAIN PAGES_USERS_FILE PAGES_REQUESTS PAGES_TTY
   export PAGES_HOST=pages-test
   export PAGES_DOMAIN=pages.test
   export PAGES_STATIC_DOMAIN=static.test
@@ -76,4 +76,9 @@ assert_called() {
 
 refute_remote() {
   [[ ! -s $stubs/calls ]] || fail "unexpected calls:"$'\n'"$(cat "$stubs/calls")"
+}
+
+answer() {
+  export PAGES_TTY=$BATS_TEST_TMPDIR/tty
+  echo "$1" >"$PAGES_TTY"
 }

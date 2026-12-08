@@ -220,3 +220,45 @@ load helpers/common
   assert_called "ssh pages-test prepare blog staging"
   assert_output --partial "Publish with: pages release --public blog"
 }
+
+@test "release says when live matches the preview" {
+  run pages release blog
+  assert_success
+  assert_output "Live already matches the preview."
+  refute_line --partial "Live:"
+}
+
+@test "release lists the changes and stops without confirmation" {
+  reply diff $'>f+++++++++ new.html\n*deleting   old.html'
+  answer n
+  run pages release blog
+  assert_failure 1
+  assert_line --index 0 "These changes will go live:"
+  assert_line --index 1 "  >f+++++++++ new.html"
+  assert_line --index 2 "  *deleting   old.html"
+  assert_output --partial "Aborted, nothing published."
+  refute_output --partial "Live:"
+}
+
+@test "release publishes after confirmation" {
+  reply diff ">f+++++++++ new.html"
+  reply release "https://blog.pages.test/"
+  answer y
+  run pages release blog
+  assert_success
+  assert_called "ssh pages-test release blog"
+  assert_line "Live: https://blog.pages.test/"
+}
+
+@test "remove needs confirmation" {
+  answer n
+  run pages remove blog
+  assert_failure 1
+  assert_output --partial "Aborted, nothing removed."
+  refute_remote
+  answer y
+  run pages remove blog
+  assert_success
+  assert_called "ssh pages-test remove blog"
+  assert_output --partial "Removed blog."
+}
