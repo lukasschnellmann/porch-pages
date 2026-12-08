@@ -35,8 +35,8 @@ the homelab serves it at `https://<name>.<domain>`. Names are first come, first 
 | `pages remove <name>` | Delete a site with its preview |
 | `pages --version` | Print the version |
 
-`--named` uses the site name as preview id instead of a random one, which makes the preview
-guessable. Previews live under a path, so sites must use relative links (`style.css`, not
+Flags may stand anywhere after the command; `--` ends them. `--named` uses the site name as
+preview id instead of a random one, which makes the preview guessable. Previews live under a path, so sites must use relative links (`style.css`, not
 `/style.css`).
 
 ## Installation
@@ -129,7 +129,9 @@ client's own checks only give earlier and friendlier errors.
 
 ### Protocol
 
-Each call is one `ssh <host> <command> <args…>`. Names match `^[a-z0-9]+(-[a-z0-9]+)*$` with at
+Each call is one `ssh <host> <command> <args…>`. All calls of one `pages` run share a single SSH
+connection (`ControlMaster` with a socket in `/tmp/pages.*`, removed at the end), so the key is
+used once per run; Git Bash on Windows connects per call instead. Names match `^[a-z0-9]+(-[a-z0-9]+)*$` with at
 most 63 characters, since they become subdomains.
 
 | Command | Does | Prints |

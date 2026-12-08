@@ -16,7 +16,11 @@ setup_stubs() {
     echo "#!$shell"
     echo "stubs=$stubs"
     cat <<'EOF'
-while [[ $1 == -o ]]; do shift 2; done
+while [[ $1 == -o ]]; do
+  echo "$2" >>"$stubs/options"
+  shift 2
+done
+[[ $1 != -O ]] || exit 0
 host=$1
 shift
 echo "ssh $host $*" >>"$stubs/calls"

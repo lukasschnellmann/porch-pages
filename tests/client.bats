@@ -238,7 +238,7 @@ load helpers/common
   answer n
   run pages release blog
   assert_failure 1
-  assert_line --index 0 "These changes will go live:"
+  assert_line --index 0 "These changes will go live at https://blog.pages.test/:"
   assert_line --index 1 "  >f+++++++++ new.html"
   assert_line --index 2 "  *deleting   old.html"
   assert_output --partial "Aborted, nothing published."
@@ -286,4 +286,44 @@ load helpers/common
   run pages deploy blog "$site"
   assert_failure 1
   refute_output --partial "Unexpected answer"
+}
+
+@test "deploy flags may follow the name and source" {
+  reply prepare "20 https://blog.pages.test/"
+  run pages deploy blog "$site" --named --staging
+  assert_success
+  assert_called "ssh pages-test prepare blog staging"
+  assert_called "ssh pages-test preview blog 1 0"
+}
+
+@test "-- ends the deploy options" {
+  reply prepare "20 https://blog.pages.test/"
+  run pages deploy --staging -- blog "$site"
+  assert_success
+  assert_called "ssh pages-test prepare blog staging"
+}
+
+@test "rotate takes --named before or after the name, and one name only" {
+  run pages rotate blog --named
+  assert_success
+  assert_called "ssh pages-test preview blog 1 1"
+  run pages rotate blog notes
+  assert_failure 2
+  run pages rotate --staging blog
+  assert_failure 2
+}
+
+@test "all connections of a call share one ssh master that is cleaned up" {
+  case $(uname -s) in
+    MINGW* | MSYS* | CYGWIN*) skip "no ssh multiplexing on Windows" ;;
+  esac
+  reply prepare "20 https://blog.pages.test/"
+  run pages deploy --staging blog "$site"
+  assert_success
+  grep -qx "ControlMaster=auto" "$stubs/options"
+  local path
+  path=$(sed -n 's|^ControlPath=||p' "$stubs/options" | sort -u)
+  assert_equal "$(wc -l <<<"$path" | tr -d ' ')" 1
+  [[ $path == /tmp/pages.*/%C ]]
+  [[ ! -e ${path%/%C} ]]
 }

@@ -32,7 +32,7 @@ load helpers/admin
   answer n
   run pages release blog
   assert_failure 1
-  assert_line "These changes will go live:"
+  assert_line "These changes will go live at https://blog.home.test/:"
   [[ ! -e $PAGES_SITES/blog/live/index.html ]]
 
   answer y

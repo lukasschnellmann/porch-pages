@@ -5,7 +5,7 @@
 
 set -euo pipefail
 
-version=1.0.0
+version=1.1.0-dev
 host=${PAGES_HOST:-pages.schnellmanns.ch}
 # Only set on the admin's machine: review access requests.
 admin_host=${PAGES_ADMIN_HOST:-}
@@ -66,8 +66,21 @@ outdated() {
   die "Unexpected answer from the server. Get the current pages from https://$public_domain/pages (this is $version)."
 }
 
+mux=""
+
+ssh_to() {
+  local target=$1
+  shift
+  local -a options=(-o BatchMode=yes)
+  if [[ -n $mux ]]; then
+    options+=(-o ControlMaster=auto -o "ControlPath=$mux/%C" -o ControlPersist=10)
+  fi
+  # shellcheck disable=SC2029
+  ssh "${options[@]}" "$target" "$@"
+}
+
 remote() {
-  ssh -o BatchMode=yes "$host" "$@"
+  ssh_to "$host" "$@"
 }
 
 confirm() {
@@ -113,21 +126,35 @@ indent() {
 tmp=""
 cleanup() {
   [[ -z $tmp ]] || rm -rf "$tmp"
+  if [[ -n $mux ]]; then
+    local socket
+    for socket in "$mux"/*; do
+      [[ ! -S $socket ]] || ssh -o "ControlPath=$socket" -O exit pages 2>/dev/null || true
+    done
+    rm -rf "$mux"
+  fi
 }
 trap cleanup EXIT
 
 deploy_args() {
   staging=0 named=0
-  while [[ ${1-} == --* ]]; do
+  local -a args=()
+  while (($#)); do
     case $1 in
       --staging) staging=1 ;;
       --named) named=1 ;;
-      *) usage ;;
+      --)
+        shift
+        args+=("$@")
+        break
+        ;;
+      -*) usage ;;
+      *) args+=("$1") ;;
     esac
     shift
   done
-  [[ $# -eq 2 ]] || usage
-  name=$1 src=$2
+  [[ ${#args[@]} -eq 2 ]] || usage
+  name=${args[0]} src=${args[1]}
   check_name "$name"
   ((named == 0 || staging == 1)) || die "--named only applies to previews, use it with --staging."
 
@@ -177,9 +204,10 @@ cmd_release() {
     echo "Live already matches the preview."
     return
   fi
-  echo "These changes will go live:"
+  local url="https://$1.$public_domain/"
+  echo "These changes will go live at $url:"
   printf '  %s\n' "${changes//$'\n'/$'\n'  }"
-  confirm "Publish?" || die "Aborted, nothing published."
+  confirm "Publish to $url?" || die "Aborted, nothing published."
   echo "Live: $(remote release "$1")"
 }
 
@@ -203,22 +231,34 @@ cmd_list() {
   [[ -z $quota ]] || echo "$quota"
 }
 
-cmd_rotate() {
-  local named=0
-  if [[ ${1-} == --named ]]; then
-    named=1
+rotate_args() {
+  named=0 name=""
+  while (($#)); do
+    case $1 in
+      --named) named=1 ;;
+      -*) usage ;;
+      *)
+        [[ -z $name ]] || usage
+        name=$1
+        ;;
+    esac
     shift
-  fi
-  [[ $# -eq 1 ]] || usage
-  check_name "$1"
-  echo "Preview: $(remote preview "$1" "$named" 1)"
+  done
+  [[ -n $name ]] || usage
+  check_name "$name"
+}
+
+cmd_rotate() {
+  local named name
+  rotate_args "$@"
+  echo "Preview: $(remote preview "$name" "$named" 1)"
   echo "The previous preview URL no longer works."
 }
 
 cmd_remove() {
   [[ $# -eq 1 ]] || usage
   check_name "$1"
-  confirm "Remove '$1' with its live site and preview?" || die "Aborted, nothing removed."
+  confirm "Remove https://$1.$public_domain/ with its preview?" || die "Aborted, nothing removed."
   remote remove "$1"
   echo "Removed $1."
 }
@@ -227,7 +267,7 @@ cmd_remove() {
 
 admin() {
   [[ -n $admin_host ]] || usage
-  ssh -o BatchMode=yes "$admin_host" "$@"
+  ssh_to "$admin_host" "$@"
 }
 
 check_person() {
@@ -430,9 +470,10 @@ int_release() {
     echo "Live already matches the preview."
     return
   fi
-  echo "These changes will go live:"
+  local url="https://$name.$internal_domain/"
+  echo "These changes will go live at $url:"
   printf '  %s\n' "${changes//$'\n'/$'\n'  }"
-  confirm "Release?" || die "Aborted, nothing released."
+  confirm "Release to $url?" || die "Aborted, nothing released."
   int_run release "$sites/$name"
   echo "Live (internal): https://$name.$internal_domain/"
 }
@@ -469,25 +510,20 @@ EOF
   fi
   {
     printf 'NAME\tLIVE CHANGED\tSIZE\tLIVE\tPREVIEW\n'
-    local name changed size id preview
-    while IFS=$'\t' read -r name changed size id; do
+    local site changed size id preview
+    while IFS=$'\t' read -r site changed size id; do
       preview=-
       [[ $id == - ]] || preview="https://$static_domain/$id/"
-      printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$changed" "$size" "https://$name.$internal_domain/" "$preview"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$site" "$changed" "$size" "https://$site.$internal_domain/" "$preview"
     done <<<"$rows"
   } | table
 }
 
 int_rotate() {
-  local named=0
-  if [[ ${1-} == --named ]]; then
-    named=1
-    shift
-  fi
-  [[ $# -eq 1 ]] || usage
-  check_name "$1"
-  int_has_staging "$1" || die "'$1' has no preview."
-  echo "Preview: https://$static_domain/$(int_preview_id "$1" "$named" 1)/"
+  local named name
+  rotate_args "$@"
+  int_has_staging "$name" || die "'$name' has no preview."
+  echo "Preview: https://$static_domain/$(int_preview_id "$name" "$named" 1)/"
   echo "The previous preview URL no longer works."
 }
 
@@ -496,7 +532,7 @@ int_remove() {
   local name=$1
   check_name "$name"
   int_exists "$name"
-  confirm "Remove the internal site '$name' with its preview?" || die "Aborted, nothing removed."
+  confirm "Remove https://$name.$internal_domain/ with its preview?" || die "Aborted, nothing removed."
   admin bash -s -- "$name" "$sites" "$previews" <<'EOF'
 set -eu
 name=$1 sites=$2 previews=$3
@@ -517,6 +553,11 @@ if [[ $1 == --version ]]; then
 fi
 command=$1
 shift
+
+case $(uname -s) in
+  MINGW* | MSYS* | CYGWIN*) ;;
+  *) mux=$(mktemp -d /tmp/pages.XXXXXX) ;;
+esac
 
 # --public may stand anywhere after the command. Without the admin setup there are
 # only public sites, so it changes nothing there and older commands keep working.

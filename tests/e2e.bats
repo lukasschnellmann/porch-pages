@@ -41,7 +41,7 @@ load helpers/e2e
   answer y
   run pages release blog
   assert_success
-  assert_line "These changes will go live:"
+  assert_line --regexp '^These changes will go live( at https://blog\.pages\.test/)?:$'
   assert_line "Live: https://blog.pages.test/"
   assert_equal "$(tree "$people/anna/blog/live")" $'./css/style.css\n./index.html'
 }
