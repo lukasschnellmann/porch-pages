@@ -5,8 +5,6 @@ bats_load_library bats-assert
 
 PAGES=$BATS_TEST_DIRNAME/../bin/pages
 
-# Fake ssh and rsync: every call is appended to $stubs/calls. ssh answers with
-# $stubs/replies/<first word of the remote command> and exits with $stubs/exits/<word>.
 setup_stubs() {
   stubs=$BATS_TEST_TMPDIR/stubs
   mkdir -p "$stubs/bin" "$stubs/replies" "$stubs/exits"

@@ -75,7 +75,6 @@ check_name() {
     die "Invalid name '$1': lowercase letters, digits and single dashes only."
 }
 
-# Aligns tab-separated columns; column(1) is missing in Git Bash.
 table() {
   awk -F '\t' '
     {

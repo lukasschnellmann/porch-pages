@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# shellcheck disable=SC2154 # site and stubs are set in helpers/common.bash
+# shellcheck disable=SC2154
 
 load helpers/common
 
