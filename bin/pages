@@ -116,8 +116,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cmd_deploy() {
-  local staging=0 named=0
+deploy_args() {
+  staging=0 named=0
   while [[ ${1-} == --* ]]; do
     case $1 in
       --staging) staging=1 ;;
@@ -127,7 +127,7 @@ cmd_deploy() {
     shift
   done
   [[ $# -eq 2 ]] || usage
-  local name=$1 src=$2
+  name=$1 src=$2
   check_name "$name"
   ((named == 0 || staging == 1)) || die "--named only applies to previews, use it with --staging."
 
@@ -144,6 +144,11 @@ cmd_deploy() {
   else
     die "$src is neither a folder nor a file."
   fi
+}
+
+cmd_deploy() {
+  local staging named name src
+  deploy_args "$@"
 
   local target=live answer max_mib live_url big
   ((staging)) && target=staging
@@ -387,36 +392,11 @@ int_run() {
 }
 
 int_deploy() {
-  local staging=0 named=0
-  while [[ ${1-} == --* ]]; do
-    case $1 in
-      --staging) staging=1 ;;
-      --named) named=1 ;;
-      *) usage ;;
-    esac
-    shift
-  done
-  [[ $# -eq 2 ]] || usage
-  local name=$1 src=$2
-  check_name "$name"
-  ((named == 0 || staging == 1)) || die "--named only applies to previews, use it with --staging."
+  local staging named name src
+  deploy_args "$@"
 
   if admin grep -qxF "$name" "$reserved"; then
     die "'$name' is taken by a homelab service."
-  fi
-
-  if [[ -f $src ]]; then
-    [[ $src == *.html || $src == *.htm ]] || die "A single file must be an .html file."
-    tmp=$(mktemp -d)
-    cp "$src" "$tmp/index.html"
-    src=$tmp
-  elif [[ -d $src ]]; then
-    [[ -f $src/index.html ]] || die "$src has no index.html."
-    local links
-    links=$(find "$src" -type l -not -path '*/.*')
-    [[ -z $links ]] || die "Symlinks are not allowed:"$'\n'"$links"
-  else
-    die "$src is neither a folder nor a file."
   fi
 
   local target=live
