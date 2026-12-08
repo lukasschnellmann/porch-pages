@@ -5,6 +5,7 @@
 
 set -euo pipefail
 
+version=1.0.0-dev
 host=${PAGES_HOST:-pages.schnellmanns.ch}
 # Only set on the admin's machine: review access requests.
 admin_host=${PAGES_ADMIN_HOST:-}
@@ -27,6 +28,7 @@ Usage:
   pages list | pages ls
   pages rotate [--named] <name>
   pages remove <name>
+  pages --version
 EOF
   if [[ -n $admin_host ]]; then
     cat >&2 <<EOF
@@ -460,6 +462,10 @@ EOF
 }
 
 [[ $# -ge 1 ]] || usage
+if [[ $1 == --version ]]; then
+  echo "pages $version"
+  exit 0
+fi
 command=$1
 shift
 

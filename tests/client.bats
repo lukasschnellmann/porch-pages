@@ -262,3 +262,10 @@ load helpers/common
   assert_called "ssh pages-test remove blog"
   assert_output --partial "Removed blog."
 }
+
+@test "--version prints the version without a remote call" {
+  run pages --version
+  assert_success
+  assert_output --regexp '^pages [0-9]+\.[0-9]+\.[0-9]+(-dev)?$'
+  refute_remote
+}
