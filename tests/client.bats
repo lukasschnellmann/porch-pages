@@ -90,11 +90,11 @@ load helpers/common
 }
 
 @test "deploy refuses symlinks and lists them" {
-  ln -s /etc/passwd "$site/passwd"
+  ln -s index.html "$site/link.html"
   run pages deploy blog "$site"
   assert_failure 1
   assert_output --partial "Symlinks are not allowed:"
-  assert_output --partial "$site/passwd"
+  assert_output --partial "$site/link.html"
   refute_remote
 }
 

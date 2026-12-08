@@ -35,6 +35,8 @@ jobs:
         shell: bash
     env:
       PAGES_TEST_BASH: ${{ matrix.bash }}
+      # Git Bash copies instead of linking unless told otherwise.
+      MSYS: winsymlinks:nativestrict
     steps:
       - uses: actions/checkout@v7
 
