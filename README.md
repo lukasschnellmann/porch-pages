@@ -277,3 +277,7 @@ already downloaded.
 
 To release, set `version=` in `bin/pages`, commit, and push a tag `v<version>`. The release
 workflow checks that both match, runs the tests and publishes the script with `SHA256SUMS`.
+
+## License
+
+[MIT](LICENSE)

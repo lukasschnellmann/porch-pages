@@ -71,6 +71,7 @@
         '';
         meta = {
           description = "Publish static sites to a homelab over SSH";
+          license = lib.licenses.mit;
           mainProgram = "pages";
         };
       };
