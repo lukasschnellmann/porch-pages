@@ -195,3 +195,92 @@ load helpers/server
   assert_output "Not an rsync upload."
   [[ ! -e $BATS_TEST_TMPDIR/rrsync.called ]]
 }
+
+@test "rsync uploads are logged as outdated clients" {
+  as anna rsync --server -logDtpre.iLsfxCIvu --delete . blog/live/
+  assert_equal "$(cat "$BATS_TEST_TMPDIR/logger.log")" "-t pages-server anna uploaded with rsync; their pages client is outdated"
+}
+
+@test "upload unpacks a tar archive and lists what changed" {
+  as anna prepare blog live
+  mkdir -p "$BATS_TEST_TMPDIR/v1/css"
+  echo '<h1>v1</h1>' >"$BATS_TEST_TMPDIR/v1/index.html"
+  echo 'body{}' >"$BATS_TEST_TMPDIR/v1/css/style.css"
+  run upload anna blog live "$BATS_TEST_TMPDIR/v1"
+  assert_success
+  assert_output $'+ css/style.css\n+ index.html'
+  assert_equal "$(cat "$people/anna/blog/live/index.html")" "<h1>v1</h1>"
+  assert_equal "$(stat -c %a "$people/anna/blog/live/css")" 755
+  assert_equal "$(stat -c %a "$people/anna/blog/live/index.html")" 644
+  assert_equal "$(find "$people/anna/blog" -maxdepth 1 -name '.*' | wc -l | tr -d ' ')" 0
+}
+
+@test "upload replaces the folder, even for changes of the same size" {
+  as anna prepare blog live
+  mkdir -p "$BATS_TEST_TMPDIR/v1" "$BATS_TEST_TMPDIR/v2"
+  echo '<h1>v1</h1>' >"$BATS_TEST_TMPDIR/v1/index.html"
+  echo old >"$BATS_TEST_TMPDIR/v1/old.html"
+  echo '<h1>v2</h1>' >"$BATS_TEST_TMPDIR/v2/index.html"
+  upload anna blog live "$BATS_TEST_TMPDIR/v1"
+  run upload anna blog live "$BATS_TEST_TMPDIR/v2"
+  assert_success
+  assert_output $'* index.html\n- old.html'
+  assert_equal "$(cat "$people/anna/blog/live/index.html")" "<h1>v2</h1>"
+  [[ ! -e $people/anna/blog/live/old.html ]]
+}
+
+@test "upload skips hidden files" {
+  as anna prepare blog live
+  crafted_tar hidden | as anna upload blog live
+  assert_equal "$(cd "$people/anna/blog/live" && find . | LC_ALL=C sort)" $'.\n./index.html'
+}
+
+@test "upload refuses links, devices and paths outside the folder" {
+  as anna prepare blog live
+  echo '<h1>ok</h1>' >"$people/anna/blog/live/index.html"
+  local kind
+  for kind in symlink hardlink parent device; do
+    run as anna upload blog live < <(crafted_tar "$kind")
+    assert_failure 1
+    assert_equal "$(cat "$people/anna/blog/live/index.html")" "<h1>ok</h1>"
+    [[ ! -e $people/anna/blog/.live.new ]]
+  done
+  [[ ! -e $BATS_TEST_TMPDIR/evil.html ]]
+}
+
+@test "upload keeps absolute paths inside the folder" {
+  as anna prepare blog live
+  crafted_tar absolute | as anna upload blog live
+  [[ -f $people/anna/blog/live/tmp/evil.html ]]
+}
+
+@test "upload refuses large files, non-archives and sites without index.html" {
+  as anna prepare blog live
+  mkdir -p "$BATS_TEST_TMPDIR/big" "$BATS_TEST_TMPDIR/noindex"
+  echo x >"$BATS_TEST_TMPDIR/big/index.html"
+  head -c $((21 * 1024 * 1024)) /dev/zero >"$BATS_TEST_TMPDIR/big/big.bin"
+  echo x >"$BATS_TEST_TMPDIR/noindex/about.html"
+  run upload anna blog live "$BATS_TEST_TMPDIR/big"
+  assert_failure 1
+  assert_output "Files larger than 20 MiB are not accepted: ./big.bin"
+  run as anna upload blog live <<<"not a tar"
+  assert_failure 1
+  assert_output "The upload is not a tar archive."
+  run upload anna blog live "$BATS_TEST_TMPDIR/noindex"
+  assert_failure 1
+  assert_output "The upload has no index.html."
+  [[ ! -e $people/anna/blog/.live.new && ! -e $people/anna/blog/live/about.html ]]
+}
+
+@test "upload needs an own name and respects the preview" {
+  mkdir -p "$BATS_TEST_TMPDIR/v1"
+  echo x >"$BATS_TEST_TMPDIR/v1/index.html"
+  as bob prepare blog live
+  run upload anna blog live "$BATS_TEST_TMPDIR/v1"
+  assert_failure 1
+  assert_output "You have no site named 'blog'."
+  site_with_staging anna notes
+  run upload anna notes live "$BATS_TEST_TMPDIR/v1"
+  assert_failure 1
+  assert_output "'notes' has a preview; deploy with --staging, then 'pages release notes'."
+}

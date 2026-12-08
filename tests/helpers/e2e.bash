@@ -16,7 +16,7 @@ setup() {
   {
     echo "#!$(command -v bash)"
     echo "server=$SERVER"
-    declare -p people names protected previews rrsync domain static_domain | sed "s/^declare -x /export /"
+    declare -p people names protected previews rrsync pages_files domain static_domain | sed "s/^declare -x /export /"
     cat <<'EOF'
 while [[ $1 == -* ]]; do
   [[ $1 != -o ]] || shift

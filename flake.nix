@@ -44,6 +44,8 @@
             gnugrep
             jq
             rrsync
+            python3
+            gnutar
             rsync
             util-linux
           ];
@@ -60,6 +62,7 @@
           alejandra
           jq
           python3
+          gnutar
           rrsync
           rsync
           shellcheck

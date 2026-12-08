@@ -3,7 +3,7 @@
 # people, names, protected, previews, rrsync, domain and static_domain are set by default.nix.
 # Arguments: person, quota (MiB), largest file (MiB), Anubis for the sites (true|false).
 
-: "${people:?}" "${names:?}" "${protected:?}" "${previews:?}" "${rrsync:?}" "${domain:?}" "${static_domain:?}"
+: "${people:?}" "${names:?}" "${protected:?}" "${previews:?}" "${rrsync:?}" "${pages_files:?}" "${domain:?}" "${static_domain:?}"
 
 me=$1
 quota=$2
@@ -57,6 +57,7 @@ cmd_rsync() {
   local -a args out=()
   read -r -a args <<<"$SSH_ORIGINAL_COMMAND"
   [[ ${args[0]} == rsync && ${args[1]-} == --server ]] || die "Not an rsync upload."
+  logger -t pages-server "$me uploaded with rsync; their pages client is outdated" 2>/dev/null || true
   local arg inserted=0
   for arg in "${args[@]}"; do
     if [[ $arg == . && $inserted == 0 ]]; then
@@ -91,6 +92,43 @@ cmd_prepare() {
   echo "$max_file https://$name.$domain/"
 }
 
+swap() {
+  local new=$1 dest=$2
+  if [[ ! -d $dest ]]; then
+    mv -T "$new" "$dest"
+  elif mv --exchange -T "$new" "$dest" 2>/dev/null; then
+    rm -rf "$new"
+  else
+    rm -rf "$new.old"
+    mv -T "$dest" "$new.old"
+    mv -T "$new" "$dest"
+    rm -rf "$new.old"
+  fi
+}
+
+cmd_upload() {
+  [[ $# -eq 2 ]] || die "Usage: upload <name> <staging|live>"
+  local name=$1 target=$2
+  check_owned "$name"
+  [[ $target == staging || $target == live ]] || die "Target must be staging or live."
+  if [[ $target == live && -d $home/$name/staging ]]; then
+    die "'$name' has a preview; deploy with --staging, then 'pages release $name'."
+  fi
+  local new=$home/$name/.$target.new
+  rm -rf "$new"
+  if ! "$pages_files" extract "$new" "$max_file"; then
+    cat >/dev/null
+    rm -rf "$new"
+    exit 1
+  fi
+  if [[ ! -f $new/index.html ]]; then
+    rm -rf "$new"
+    die "The upload has no index.html."
+  fi
+  "$pages_files" changes "$home/$name/$target" "$new"
+  swap "$new" "$home/$name/$target"
+}
+
 # Prints the preview URL, creating or replacing the id as asked.
 cmd_preview() {
   [[ $# -eq 3 ]] || die "Usage: preview <name> <named 0|1> <rotate 0|1>"
@@ -123,16 +161,17 @@ cmd_diff() {
   [[ $# -eq 1 ]] || die "Usage: diff <name>"
   check_owned "$1"
   [[ -d $home/$1/staging ]] || die "'$1' has no preview to release."
-  mkdir -p "$home/$1/live"
-  rsync -rtn --delete --itemize-changes "$home/$1/staging/" "$home/$1/live/"
+  "$pages_files" changes "$home/$1/live" "$home/$1/staging"
 }
 
 cmd_release() {
   [[ $# -eq 1 ]] || die "Usage: release <name>"
   check_owned "$1"
   [[ -d $home/$1/staging ]] || die "'$1' has no preview to release."
-  mkdir -p "$home/$1/live"
-  rsync -rt --delete "$home/$1/staging/" "$home/$1/live/"
+  local new=$home/$1/.live.new
+  rm -rf "$new"
+  cp -R "$home/$1/staging" "$new"
+  swap "$new" "$home/$1/live"
   echo "https://$1.$domain/"
 }
 
@@ -180,6 +219,7 @@ read -r -a words <<<"$command"
 case ${words[0]} in
   rsync) cmd_rsync ;;
   prepare) cmd_prepare "${words[@]:1}" ;;
+  upload) cmd_upload "${words[@]:1}" ;;
   preview) cmd_preview "${words[@]:1}" ;;
   diff) cmd_diff "${words[@]:1}" ;;
   release) cmd_release "${words[@]:1}" ;;
