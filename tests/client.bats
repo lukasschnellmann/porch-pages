@@ -204,7 +204,8 @@ load helpers/common
   run pages deploy blog "$site"
   assert_success
   assert_called "ssh admin-test grep -qxF blog /etc/homelab/reserved-sites"
-  grep -qF -- "$site/ admin-test:/srv/sites/blog/live/" "$stubs/calls"
+  assert_called "ssh admin-test tar -xf - -C /srv/sites/blog/.live.new --no-same-owner"
+  assert_equal "$(tar -tf "$stubs/stdin.tar")" "./index.html"
   assert_output "Live (internal): https://blog.home.test/"
 }
 

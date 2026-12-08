@@ -333,6 +333,59 @@ echo "$id"
 EOF
 }
 
+int_lib=$(
+  cat <<'EOF'
+set -eu
+changes() {
+  old=$1 new=$2
+  {
+    (cd "$new" && find . -type f)
+    if [ -d "$old" ]; then (cd "$old" && find . -type f); fi
+  } | sed 's|^\./||' | LC_ALL=C sort -u | while IFS= read -r file; do
+    if [ ! -f "$old/$file" ]; then
+      echo "+ $file"
+    elif [ ! -f "$new/$file" ]; then
+      echo "- $file"
+    elif ! cmp -s "$old/$file" "$new/$file"; then
+      echo "* $file"
+    fi
+  done
+}
+swap() {
+  new=$1 dest=$2
+  if [ ! -d "$dest" ]; then
+    mv -T "$new" "$dest"
+  elif mv --exchange -T "$new" "$dest" 2>/dev/null; then
+    rm -rf "$new"
+  else
+    rm -rf "$new.old"
+    mv -T "$dest" "$new.old"
+    mv -T "$new" "$dest"
+    rm -rf "$new.old"
+  fi
+}
+install() {
+  chmod -R u=rwX,go=rX "$1"
+  changes "$2" "$1"
+  swap "$1" "$2"
+}
+pending() {
+  changes "$1/live" "$1/staging"
+}
+release() {
+  rm -rf "$1/.live.new"
+  cp -R "$1/staging" "$1/.live.new"
+  swap "$1/.live.new" "$1/live"
+}
+EOF
+)
+
+int_run() {
+  local function=$1
+  shift
+  printf '%s\n' "$int_lib" "$function \"\$@\"" | admin bash -s -- "$@"
+}
+
 int_deploy() {
   local staging=0 named=0
   while [[ ${1-} == --* ]]; do
@@ -373,8 +426,10 @@ int_deploy() {
     die "'$name' has a preview; deploy with --staging, then 'pages release $name'."
   fi
 
-  rsync -rt --delete --mkpath --itemize-changes --chmod=D755,F644 --exclude='.*' \
-    -e "ssh -o BatchMode=yes" "${src%/}/" "$admin_host:$sites/$name/$target/"
+  local new=$sites/$name/.$target.new
+  admin rm -rf "$new" '&&' mkdir -p "$new"
+  archive "$src" | admin tar -xf - -C "$new" --no-same-owner
+  int_run install "$new" "$sites/$name/$target" | indent
 
   if ((staging)); then
     echo "Preview: https://$static_domain/$(int_preview_id "$name" "$named" 0)/"
@@ -389,9 +444,8 @@ int_release() {
   local name=$1
   check_name "$name"
   int_has_staging "$name" || die "'$name' has no preview to release."
-  admin mkdir -p "$sites/$name/live"
   local changes
-  changes=$(admin rsync -rtn --delete --itemize-changes "$sites/$name/staging/" "$sites/$name/live/")
+  changes=$(int_run pending "$sites/$name")
   if [[ -z $changes ]]; then
     echo "Live already matches the preview."
     return
@@ -399,7 +453,7 @@ int_release() {
   echo "These changes will go live:"
   printf '  %s\n' "${changes//$'\n'/$'\n'  }"
   confirm "Release?" || die "Aborted, nothing released."
-  admin rsync -rt --delete "$sites/$name/staging/" "$sites/$name/live/"
+  int_run release "$sites/$name"
   echo "Live (internal): https://$name.$internal_domain/"
 }
 

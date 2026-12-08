@@ -145,3 +145,17 @@ load helpers/admin
   assert_failure 1
   assert_output --partial "No request from mia."
 }
+
+@test "a second internal deploy lists the changes and replaces the site" {
+  run pages deploy blog "$site"
+  assert_line --index 0 "  + css/style.css"
+  assert_line --index 1 "  + index.html"
+  rm "$site/css/style.css"
+  echo '<h1>v2</h1>' >"$site/index.html"
+  run pages deploy blog "$site"
+  assert_success
+  assert_output $'  - css/style.css\n  * index.html\nLive (internal): https://blog.home.test/'
+  assert_equal "$(tree "$PAGES_SITES/blog/live")" "./index.html"
+  assert_equal "$(stat -c %a "$PAGES_SITES/blog/live/index.html")" 644
+  [[ ! -e $PAGES_SITES/blog/.live.new ]]
+}

@@ -22,6 +22,7 @@ shift
 echo "ssh $host $*" >>"$stubs/calls"
 key=${1%% *}
 [[ $key != upload ]] || cat >"$stubs/upload.tar"
+[[ $key != tar && $key != bash ]] || cat >"$stubs/stdin.$key"
 [[ ! -f $stubs/replies/$key ]] || cat "$stubs/replies/$key"
 exit "$(cat "$stubs/exits/$key" 2>/dev/null || echo 0)"
 EOF
