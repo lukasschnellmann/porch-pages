@@ -75,6 +75,25 @@ check_name() {
     die "Invalid name '$1': lowercase letters, digits and single dashes only."
 }
 
+# Aligns tab-separated columns; column(1) is missing in Git Bash.
+table() {
+  awk -F '\t' '
+    {
+      n[NR] = NF
+      for (i = 1; i <= NF; i++) {
+        cell[NR, i] = $i
+        if (length($i) > width[i]) width[i] = length($i)
+      }
+    }
+    END {
+      for (r = 1; r <= NR; r++) {
+        line = ""
+        for (i = 1; i < n[r]; i++) line = line sprintf("%-" width[i] "s  ", cell[r, i])
+        print line cell[r, n[r]]
+      }
+    }'
+}
+
 tmp=""
 cleanup() {
   [[ -z $tmp ]] || rm -rf "$tmp"
@@ -138,9 +157,7 @@ cmd_release() {
     return
   fi
   echo "These changes will go live:"
-  local lines
-  mapfile -t lines <<<"$changes"
-  printf '  %s\n' "${lines[@]}"
+  printf '  %s\n' "${changes//$'\n'/$'\n'  }"
   confirm "Publish?" || die "Aborted, nothing published."
   echo "Live: $(remote release "$1")"
 }
@@ -158,7 +175,7 @@ cmd_list() {
     fi
   done <<<"$rows"
   if [[ $table == *$'\n'* ]]; then
-    column -t -s $'\t' <<<"$table"
+    table <<<"$table"
   else
     echo "No sites yet."
   fi
@@ -364,9 +381,7 @@ int_release() {
     return
   fi
   echo "These changes will go live:"
-  local lines
-  mapfile -t lines <<<"$changes"
-  printf '  %s\n' "${lines[@]}"
+  printf '  %s\n' "${changes//$'\n'/$'\n'  }"
   confirm "Release?" || die "Aborted, nothing released."
   admin rsync -rt --delete "$sites/$name/staging/" "$sites/$name/live/"
   echo "Live (internal): https://$name.$internal_domain/"
@@ -410,7 +425,7 @@ EOF
       [[ $id == - ]] || preview="https://$static_domain/$id/"
       printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$changed" "$size" "https://$name.$internal_domain/" "$preview"
     done <<<"$rows"
-  } | column -t -s $'\t'
+  } | table
 }
 
 int_rotate() {
