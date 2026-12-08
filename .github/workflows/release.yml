@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version matches the tag
+        run: |
+          version=$(sed -n 's/^version=//p' bin/pages)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::bin/pages says $version, the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - uses: cachix/install-nix-action@v31
+
+      - run: nix flake check -L
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          cp bin/pages dist/pages
+          (cd dist && sha256sum pages >SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/pages dist/SHA256SUMS
