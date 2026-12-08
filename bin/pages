@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # pages: publishes static sites at <name>.pages.schnellmanns.ch.
-# Needs bash, ssh and rsync, and an entry for the host in ~/.ssh/config
+# Needs bash, ssh and tar, and an entry for the host in ~/.ssh/config
 # (see https://pages.schnellmanns.ch). PAGES_HOST overrides the host.
 
 set -euo pipefail
