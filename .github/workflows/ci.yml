@@ -35,7 +35,6 @@ jobs:
         shell: bash
     env:
       PAGES_TEST_BASH: ${{ matrix.bash }}
-      BATS_LIB_PATH: ${{ github.workspace }}/.bats
     steps:
       - uses: actions/checkout@v7
 
@@ -50,4 +49,4 @@ jobs:
           "$PAGES_TEST_BASH" --version | head -n 1
           rsync --version 2>&1 | head -n 1 || echo "no rsync"
 
-      - run: .bats/bats-core/bin/bats tests/client.bats
+      - run: BATS_LIB_PATH=$PWD/.bats .bats/bats-core/bin/bats tests/client.bats
