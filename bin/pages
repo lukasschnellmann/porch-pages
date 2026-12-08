@@ -62,6 +62,10 @@ die() {
   exit 1
 }
 
+outdated() {
+  die "Unexpected answer from the server. Get the current pages from https://$public_domain/pages (this is $version)."
+}
+
 remote() {
   ssh -o BatchMode=yes "$host" "$@"
 }
@@ -130,10 +134,11 @@ cmd_deploy() {
     die "$src is neither a folder nor a file."
   fi
 
-  local target=live max_mib live_url big
+  local target=live answer max_mib live_url big
   ((staging)) && target=staging
-  read -r max_mib live_url < <(remote prepare "$name" "$target")
-  [[ $max_mib =~ ^[0-9]+$ ]] || die "Unexpected answer from the server."
+  answer=$(remote prepare "$name" "$target") || exit 1
+  read -r max_mib live_url <<<"$answer" || true
+  [[ $max_mib =~ ^[0-9]+$ ]] || outdated
   big=$(find "$src" -type f -not -path '*/.*' -size +"$((max_mib * 1024 * 1024))"c)
   [[ -z $big ]] || die "Files larger than $max_mib MiB are not accepted:"$'\n'"$big"
 

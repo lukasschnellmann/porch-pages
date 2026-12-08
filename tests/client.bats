@@ -147,7 +147,7 @@ load helpers/common
   reply prepare "nonsense"
   run pages deploy blog "$site"
   assert_failure 1
-  assert_output --partial "Unexpected answer from the server."
+  assert_output --partial "Unexpected answer from the server. Get the current pages"
 }
 
 @test "list shows a table and the quota" {
@@ -268,4 +268,17 @@ load helpers/common
   assert_success
   assert_output --regexp '^pages [0-9]+\.[0-9]+\.[0-9]+(-dev)?$'
   refute_remote
+}
+
+@test "an empty server answer points to the current client" {
+  run pages deploy blog "$site"
+  assert_failure 1
+  assert_output "Unexpected answer from the server. Get the current pages from https://pages.test/pages (this is $(pages --version | cut -d' ' -f2))."
+}
+
+@test "a failing prepare shows only the server's message" {
+  exit_with prepare 1
+  run pages deploy blog "$site"
+  assert_failure 1
+  refute_output --partial "Unexpected answer"
 }
