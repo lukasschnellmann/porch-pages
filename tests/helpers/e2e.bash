@@ -3,7 +3,7 @@
 
 load helpers/server
 
-PAGES=$BATS_TEST_DIRNAME/../bin/pages
+PAGES=${PAGES_CLIENT:-$BATS_TEST_DIRNAME/../bin/pages}
 
 setup_e2e() {
   setup_server

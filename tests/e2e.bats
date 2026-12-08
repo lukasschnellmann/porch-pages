@@ -3,6 +3,7 @@
 
 load helpers/e2e
 
+# bats test_tags=compat
 @test "deploy puts the site live without hidden files" {
   run pages deploy blog "$site"
   assert_success
@@ -11,6 +12,7 @@ load helpers/e2e
   assert_link "$names/blog" "../people/anna/blog"
 }
 
+# bats test_tags=compat
 @test "a second deploy replaces the site and drops removed files" {
   pages deploy blog "$site"
   rm "$site/css/style.css"
@@ -21,6 +23,7 @@ load helpers/e2e
   assert_equal "$(cat "$people/anna/blog/live/index.html")" "<h1>v2</h1>"
 }
 
+# bats test_tags=compat
 @test "a single html file becomes index.html" {
   echo '<p>one</p>' >"$BATS_TEST_TMPDIR/one.html"
   run pages deploy blog "$BATS_TEST_TMPDIR/one.html"
@@ -28,6 +31,7 @@ load helpers/e2e
   assert_equal "$(tree "$people/anna/blog/live")" "./index.html"
 }
 
+# bats test_tags=compat
 @test "preview, then release after confirmation" {
   run pages deploy --staging blog "$site"
   assert_success
@@ -42,6 +46,7 @@ load helpers/e2e
   assert_equal "$(tree "$people/anna/blog/live")" $'./css/style.css\n./index.html'
 }
 
+# bats test_tags=compat
 @test "a named preview and rotating it" {
   run pages deploy --staging --named blog "$site"
   assert_line "Preview: https://static.test/blog/"
@@ -51,6 +56,7 @@ load helpers/e2e
   [[ ! -L $previews/blog ]]
 }
 
+# bats test_tags=compat
 @test "a name someone else has only shows the server's message" {
   E2E_PERSON=bob pages deploy blog "$site"
   run pages deploy blog "$site"
@@ -58,6 +64,7 @@ load helpers/e2e
   assert_output "'blog' is taken by someone else."
 }
 
+# bats test_tags=compat
 @test "files above the person's limit are refused before uploading" {
   E2E_MAX_FILE=1
   head -c 2000000 /dev/zero >"$site/big.bin"
@@ -67,6 +74,7 @@ load helpers/e2e
   [[ ! -e $people/anna/blog/live/index.html ]]
 }
 
+# bats test_tags=compat
 @test "list and remove" {
   pages deploy blog "$site"
   run pages list

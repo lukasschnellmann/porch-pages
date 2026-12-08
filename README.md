@@ -271,7 +271,9 @@ The tests need no homelab. `tests/client.bats` replaces ssh with a stub that rec
 `tests/server.bats` runs the server against a temporary folder; `tests/e2e.bats` and
 `tests/admin.bats` connect the real client to the real server through a fake `ssh` that does
 what sshd and the forced command do. CI runs everything on Linux and the client tests on macOS
-with its bash 3.2 and on Windows in Git Bash.
+with its bash 3.2 and on Windows in Git Bash. A separate job runs the end-to-end tests tagged
+`compat` with the latest released client, so changes to the server cannot break clients people
+already downloaded.
 
 To release, set `version=` in `bin/pages`, commit, and push a tag `v<version>`. The release
 workflow checks that both match, runs the tests and publishes the script with `SHA256SUMS`.
