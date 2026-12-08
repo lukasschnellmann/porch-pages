@@ -14,11 +14,11 @@ load helpers/e2e
 @test "a second deploy replaces the site and drops removed files" {
   pages deploy blog "$site"
   rm "$site/css/style.css"
-  echo '<h1>version 2</h1>' >"$site/index.html"
+  echo '<h1>v2</h1>' >"$site/index.html"
   run pages deploy blog "$site"
   assert_success
   assert_equal "$(tree "$people/anna/blog/live")" "./index.html"
-  assert_equal "$(cat "$people/anna/blog/live/index.html")" "<h1>version 2</h1>"
+  assert_equal "$(cat "$people/anna/blog/live/index.html")" "<h1>v2</h1>"
 }
 
 @test "a single html file becomes index.html" {

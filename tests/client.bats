@@ -102,12 +102,16 @@ load helpers/common
   mkdir "$site/css"
   echo 'body{}' >"$site/css/style.css"
   echo secret >"$site/.env"
+  mkdir "$site/.git"
+  echo x >"$site/.git/config"
   reply prepare "20 https://blog.pages.test/"
+  reply upload $'+ css/style.css\n+ index.html'
   run pages deploy blog "$site/"
   assert_success
-  assert_output --partial "Live: https://blog.pages.test/"
+  assert_output $'  + css/style.css\n  + index.html\nLive: https://blog.pages.test/'
   assert_called "ssh pages-test prepare blog live"
-  grep -qF -- "--exclude=.* -e ssh -o BatchMode=yes $site/ pages-test:blog/live/" "$stubs/calls"
+  assert_called "ssh pages-test upload blog live"
+  assert_equal "$(tar -tf "$stubs/upload.tar")" $'./css/style.css\n./index.html'
 }
 
 @test "deploy of a single html file uploads it as index.html" {
@@ -115,7 +119,7 @@ load helpers/common
   reply prepare "20 https://blog.pages.test/"
   run pages deploy blog "$BATS_TEST_TMPDIR/page.html"
   assert_success
-  assert_equal "$(cat "$stubs/uploaded")" "./index.html"
+  assert_equal "$(tar -tf "$stubs/upload.tar")" "./index.html"
 }
 
 @test "deploy --staging prints the preview and how to release" {

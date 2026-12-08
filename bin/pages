@@ -99,6 +99,17 @@ table() {
     }'
 }
 
+archive() {
+  (cd "$1" && find . -type f -not -path '*/.*' | LC_ALL=C sort | COPYFILE_DISABLE=1 tar -cf - -T -)
+}
+
+indent() {
+  local line
+  while IFS= read -r line; do
+    printf '  %s\n' "$line"
+  done
+}
+
 tmp=""
 cleanup() {
   [[ -z $tmp ]] || rm -rf "$tmp"
@@ -142,8 +153,7 @@ cmd_deploy() {
   big=$(find "$src" -type f -not -path '*/.*' -size +"$((max_mib * 1024 * 1024))"c)
   [[ -z $big ]] || die "Files larger than $max_mib MiB are not accepted:"$'\n'"$big"
 
-  rsync -rt --delete --itemize-changes --chmod=D755,F644 --exclude='.*' \
-    -e "ssh -o BatchMode=yes" "${src%/}/" "$host:$name/$target/"
+  archive "$src" | remote upload "$name" "$target" | indent
 
   if ((staging)); then
     echo "Preview: $(remote preview "$name" "$named" 0)"
