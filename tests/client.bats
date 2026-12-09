@@ -94,7 +94,7 @@ load helpers/common
   run pages deploy blog "$site"
   assert_failure 1
   assert_output --partial "Symlinks are not allowed:"
-  assert_output --partial "$site/link.html"
+  assert_output --partial "/link.html"
   refute_remote
 }
 

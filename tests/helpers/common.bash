@@ -3,7 +3,7 @@
 bats_load_library bats-support
 bats_load_library bats-assert
 
-PAGES=$BATS_TEST_DIRNAME/../bin/pages
+PAGES=${PAGES_CLIENT:-$BATS_TEST_DIRNAME/../target/debug/pages}
 
 setup_stubs() {
   stubs=$BATS_TEST_TMPDIR/stubs
@@ -44,6 +44,12 @@ EOF
 
   chmod +x "$stubs/bin/ssh" "$stubs/bin/rsync"
   PATH=$stubs/bin:$PATH
+  case $(uname -s) in
+    MINGW* | MSYS* | CYGWIN*)
+      PAGES_SSH_COMMAND="$(cygpath -s -w "$shell") $(cygpath -s -w "$stubs/bin/ssh")"
+      export PAGES_SSH_COMMAND
+      ;;
+  esac
 }
 
 setup() {
@@ -63,7 +69,11 @@ as_admin() {
 }
 
 pages() {
-  "${PAGES_TEST_BASH:-bash}" "$PAGES" "$@"
+  if [[ $(head -c 2 "$PAGES") == "#!" ]]; then
+    bash "$PAGES" "$@"
+  else
+    "$PAGES" "$@"
+  fi
 }
 
 reply() {

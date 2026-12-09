@@ -7,8 +7,8 @@ pages deploy --staging blog ./public   # upload to a secret preview URL
 pages release blog                     # look at the changes, then go live at https://blog.pages.example.com
 ```
 
-`pages` is a small bash script that publishes static sites to a homelab over SSH. It needs
-nothing but bash, ssh and tar, so it runs on Linux, macOS and Windows.
+`pages` is a small program that publishes static sites to a homelab over SSH. It is a single
+file without dependencies besides `ssh`, and runs on Linux, macOS and Windows.
 
 ## What it does
 
@@ -41,31 +41,52 @@ preview id instead of a random one, which makes the preview guessable. Previews 
 
 ## Installation
 
-You need bash (3.2 or newer), ssh, tar and an account on a homelab that runs the server side
-(see [Running the server](#running-the-server)).
+You need `ssh` and an account on a homelab that runs the server side
+(see [Running the server](#running-the-server)). Linux and macOS ship ssh; Windows 10 and 11 have
+it built in as well.
+
+Each [release](https://github.com/lukasschnellmann/porch-pages/releases/latest) has one file per
+system:
+
+| System | File |
+| --- | --- |
+| Linux, x86_64 | `pages-x86_64-linux` |
+| Linux, ARM | `pages-aarch64-linux` |
+| macOS, Apple Silicon | `pages-aarch64-macos` |
+| macOS, Intel | `pages-x86_64-macos` |
+| Windows | `pages-x86_64-windows.exe` |
 
 ### Linux and macOS
 
 ```sh
 mkdir -p ~/.local/bin
-curl -fLo ~/.local/bin/pages https://github.com/lukasschnellmann/porch-pages/releases/latest/download/pages
+curl -fLo ~/.local/bin/pages https://github.com/lukasschnellmann/porch-pages/releases/latest/download/pages-x86_64-linux
 chmod +x ~/.local/bin/pages
 pages --version
 ```
 
-Make sure `~/.local/bin` is in your `PATH`. To check the download, fetch `SHA256SUMS` from the
-same release and run `sha256sum -c SHA256SUMS` (Linux) or `shasum -a 256 -c SHA256SUMS` (macOS)
-in the folder with both files.
-
-The homelab also serves the version that matches its server at `https://<domain>/pages`.
+Replace `pages-x86_64-linux` with the file for your system. Make sure `~/.local/bin` is in your
+`PATH`. To check the download, fetch `SHA256SUMS` from the same release and compare the line for
+your file with `sha256sum` (Linux) or `shasum -a 256` (macOS).
 
 ### Windows
 
-Install [Git for Windows](https://gitforwindows.org) and run the Linux commands above in
-**Git Bash**; it brings bash, ssh and tar. Use `~/bin` instead of `~/.local/bin`, which Git Bash
-already has in its `PATH`.
+In PowerShell:
 
-In **WSL**, follow the Linux instructions.
+```powershell
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Programs\pages" | Out-Null
+Invoke-WebRequest https://github.com/lukasschnellmann/porch-pages/releases/latest/download/pages-x86_64-windows.exe -OutFile "$env:LOCALAPPDATA\Programs\pages\pages.exe"
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$env:LOCALAPPDATA\Programs\pages", "User")
+```
+
+Open a new terminal, then `pages --version` works in PowerShell, cmd and Git Bash. `ssh` is the
+OpenSSH client that comes with Windows; the configuration lives in `%USERPROFILE%\.ssh\config`.
+
+### From source
+
+```sh
+cargo install --git https://github.com/lukasschnellmann/porch-pages
+```
 
 ### Nix
 
@@ -101,7 +122,8 @@ The package includes completions for fish.
    ```
 
 `PAGES_HOST` overrides the SSH destination, `PAGES_DOMAIN` and `PAGES_STATIC_DOMAIN` the domains
-the script prints.
+`pages` prints. `PAGES_SSH_COMMAND` replaces `ssh`, for example `ssh -i ~/.ssh/other`; a path with
+spaces goes in double quotes.
 
 ## Under the hood
 
@@ -110,7 +132,7 @@ the script prints.
 ```mermaid
 flowchart LR
   subgraph you[Your computer]
-    cli["pages (bash)"]
+    cli["pages (Rust)"]
   end
   subgraph homelab[Homelab]
     sshd["sshd :2222"] --> server["pages-server<br/>(forced command)"]
@@ -131,7 +153,7 @@ client's own checks only give earlier and friendlier errors.
 
 Each call is one `ssh <host> <command> <args…>`. All calls of one `pages` run share a single SSH
 connection (`ControlMaster` with a socket in `/tmp/pages.*`, removed at the end), so the key is
-used once per run; Git Bash on Windows connects per call instead. Names match `^[a-z0-9]+(-[a-z0-9]+)*$` with at
+used once per run; on Windows, whose OpenSSH has no `ControlMaster`, it connects per call. Names match `^[a-z0-9]+(-[a-z0-9]+)*$` with at
 most 63 characters, since they become subdomains.
 
 | Command | Does | Prints |
@@ -154,12 +176,12 @@ once no one uses it.
 ### Deploying
 
 1. The client checks the source: a folder needs an `index.html` and must not contain symlinks;
-   a single `.html` file is copied to a temporary folder as `index.html`.
+   a single `.html` file is sent as `index.html`.
 2. `prepare` claims the name and returns the largest file size allowed; the client refuses
    bigger files before uploading anything.
-3. The client packs all files except hidden ones (`.git`, `.env`, …) with `find | tar -cf - -T -`
-   and pipes the archive into `upload`. macOS's `._` files are suppressed with
-   `COPYFILE_DISABLE=1`.
+3. The client packs all files except hidden ones (`.git`, `.env`, …) into a tar stream, sorted by
+   path, and pipes it into `upload`. It writes the archive itself (ustar, with pax headers for
+   paths over 100 characters), so no `tar` is needed on the computer.
 4. `pages-files extract` unpacks the stream next to the site into `.<target>.new`. It accepts only
    regular files and folders, skips hidden entries, refuses `..`, links and devices, keeps
    absolute paths inside the folder, enforces the size limit and sets modes to 755 and 644. A
@@ -263,22 +285,25 @@ that is not in this repository.
 ### Development
 
 ```sh
-nix develop          # bats, shellcheck, shfmt, alejandra, rsync, python
-bats tests           # all tests
-nix flake check      # formatting, shellcheck, tests, package and server build
-nix fmt              # format shell and Nix files
+nix develop          # cargo, bats, shellcheck, shfmt, alejandra, rsync, python
+cargo build          # the client in target/debug/pages
+cargo test           # unit tests of the client
+bats tests           # all other tests, against target/debug/pages
+nix flake check      # formatting, lint, all tests against the package, server build
+nix fmt              # format Rust, shell and Nix files
 ```
 
 The tests need no homelab. `tests/client.bats` replaces ssh with a stub that records calls;
 `tests/server.bats` runs the server against a temporary folder; `tests/e2e.bats` and
 `tests/admin.bats` connect the real client to the real server through a fake `ssh` that does
-what sshd and the forced command do. CI runs everything on Linux and the client tests on macOS
-with its bash 3.2 and on Windows in Git Bash. A separate job runs the end-to-end tests tagged
+what sshd and the forced command do. `PAGES_CLIENT` points the tests at another client.
+CI runs everything on Linux and builds and tests the client on macOS and Windows. A separate job runs the end-to-end tests tagged
 `compat` with the latest released client, so changes to the server cannot break clients people
 already downloaded.
 
-To release, set `version=` in `bin/pages`, commit, and push a tag `v<version>`. The release
-workflow checks that both match, runs the tests and publishes the script with `SHA256SUMS`.
+To release, set `version` in `Cargo.toml`, commit, and push a tag `v<version>`. The release
+workflow checks that both match, runs the tests, builds the client for every system in the
+table above and publishes the files with `SHA256SUMS`.
 
 ## License
 

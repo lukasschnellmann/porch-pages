@@ -85,3 +85,17 @@ load helpers/e2e
   assert_success
   [[ ! -e $people/anna/blog && ! -L $names/blog ]]
 }
+
+@test "long and unicode paths arrive unchanged" {
+  local deep=$site/abschnitt-mit-einem-langen-namen/unterordner-mit-noch-einem-langen-namen/und-noch-tiefer-hinein
+  local long
+  long=$(printf 'x%.0s' {1..120})
+  mkdir -p "$deep" "$site/$long"
+  echo a >"$deep/datei-mit-einem-ziemlich-langen-namen-damit-es-nicht-in-hundert-zeichen-passt.html"
+  echo b >"$site/$long/$(printf 'y%.0s' {1..110}).html"
+  echo c >"$site/grüsse äöü.html"
+  run pages deploy blog "$site"
+  assert_success
+  assert_equal "$(tree "$people/anna/blog/live")" "$(tree "$site" | grep -v '/\.')"
+  assert_equal "$(cat "$people/anna/blog/live/grüsse äöü.html")" c
+}

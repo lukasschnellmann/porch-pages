@@ -28,11 +28,16 @@ jobs:
       - name: Download the latest released client
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download --pattern pages --dir "$RUNNER_TEMP/release"
+        run: |
+          gh release download --pattern 'pages*' --dir "$RUNNER_TEMP/release"
+          client=$RUNNER_TEMP/release/pages-x86_64-linux
+          [[ -f $client ]] || client=$RUNNER_TEMP/release/pages
+          chmod +x "$client"
+          echo "PAGES_CLIENT=$client" >>"$GITHUB_ENV"
       - name: Released client against the current server
         run: |
-          bash "$RUNNER_TEMP/release/pages" --version
-          PAGES_CLIENT=$RUNNER_TEMP/release/pages nix develop -c bats --filter-tags compat tests/e2e.bats
+          "$PAGES_CLIENT" --version
+          nix develop -c bats --filter-tags compat tests/e2e.bats
 
   client:
     strategy:
@@ -40,18 +45,24 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            bash: /bin/bash
+            client: target/debug/pages
           - os: windows-latest
-            bash: bash
+            client: target/debug/pages.exe
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
     env:
-      PAGES_TEST_BASH: ${{ matrix.bash }}
       MSYS: winsymlinks:nativestrict
     steps:
       - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          rustup component add clippy
+          cargo build --locked
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
 
       - name: Install bats
         run: |
@@ -59,9 +70,4 @@ jobs:
           git clone -q --depth 1 --branch v0.3.0 https://github.com/bats-core/bats-support .bats/bats-support
           git clone -q --depth 1 --branch v2.2.4 https://github.com/bats-core/bats-assert .bats/bats-assert
 
-      - name: Versions
-        run: |
-          "$PAGES_TEST_BASH" --version | head -n 1
-          rsync --version 2>&1 | head -n 1 || echo "no rsync"
-
-      - run: BATS_LIB_PATH=$PWD/.bats .bats/bats-core/bin/bats tests/client.bats
+      - run: PAGES_CLIENT=$PWD/${{ matrix.client }} BATS_LIB_PATH=$PWD/.bats .bats/bats-core/bin/bats tests/client.bats

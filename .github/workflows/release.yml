@@ -8,16 +8,16 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - name: Version matches the tag
         run: |
-          version=$(sed -n 's/^version=//p' bin/pages)
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::bin/pages says $version, the tag is $GITHUB_REF_NAME"
+            echo "::error::Cargo.toml says $version, the tag is $GITHUB_REF_NAME"
             exit 1
           fi
 
@@ -25,11 +25,65 @@ jobs:
 
       - run: nix flake check -L
 
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            asset: pages-x86_64-linux
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            asset: pages-aarch64-linux
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset: pages-aarch64-macos
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            asset: pages-x86_64-macos
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: pages-x86_64-windows.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: |
+          if [[ ${{ matrix.target }} == *-musl ]]; then
+            sudo apt-get install -y musl-tools
+          fi
+          rustup target add ${{ matrix.target }}
+          cargo build --release --locked --target ${{ matrix.target }}
+          mkdir dist
+          binary=target/${{ matrix.target }}/release/pages
+          [[ -f $binary ]] || binary=$binary.exe
+          cp "$binary" dist/${{ matrix.asset }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir dist
-          cp bin/pages dist/pages
-          (cd dist && sha256sum pages >SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/pages dist/SHA256SUMS
+          (cd dist && sha256sum pages-* >SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes dist/*

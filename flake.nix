@@ -10,7 +10,7 @@
     inherit (nixpkgs) lib;
     systems = ["x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin"];
     forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-    version = builtins.head (builtins.match ".*\nversion=([^\n]+)\n.*" (builtins.readFile ./bin/pages));
+    version = (lib.importTOML ./Cargo.toml).package.version;
 
     mkPagesServer = pkgs: {
       people,
@@ -55,19 +55,18 @@
 
     packages = forAllSystems (pkgs: {
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.pages;
-      pages = pkgs.stdenvNoCC.mkDerivation {
+      pages = pkgs.rustPlatform.buildRustPackage {
         pname = "pages";
         inherit version;
         src = lib.fileset.toSource {
           root = ./.;
-          fileset = lib.fileset.unions [./bin/pages ./completions];
+          fileset = lib.fileset.unions [./Cargo.toml ./Cargo.lock ./src ./completions];
         };
+        cargoLock.lockFile = ./Cargo.lock;
         nativeBuildInputs = [pkgs.makeWrapper];
-        buildInputs = [pkgs.bash];
-        installPhase = ''
-          install -Dm755 bin/pages $out/bin/pages
+        postInstall = ''
           install -Dm644 completions/pages.fish $out/share/fish/vendor_completions.d/pages.fish
-          wrapProgram $out/bin/pages --prefix PATH : ${lib.makeBinPath (with pkgs; [coreutils findutils gawk gnugrep gnutar jq openssh])}
+          wrapProgram $out/bin/pages --suffix PATH : ${lib.makeBinPath [pkgs.openssh]}
         '';
         meta = {
           description = "Publish static sites to a homelab over SSH";
@@ -80,10 +79,11 @@
     formatter = forAllSystems (pkgs:
       pkgs.writeShellApplication {
         name = "fmt";
-        runtimeInputs = with pkgs; [alejandra shfmt];
+        runtimeInputs = with pkgs; [alejandra rustfmt shfmt];
         text = ''
           alejandra --quiet .
           shfmt --write .
+          rustfmt --edition 2024 src/*.rs
         '';
       });
 
@@ -91,13 +91,14 @@
       {
         lint =
           pkgs.runCommand "pages-lint" {
-            nativeBuildInputs = with pkgs; [alejandra shellcheck shfmt];
+            nativeBuildInputs = with pkgs; [alejandra rustfmt shellcheck shfmt];
           } ''
             cd ${self}
             alejandra --check --quiet .
             shfmt --diff .
             mapfile -t scripts < <(shfmt --find .)
             shellcheck "''${scripts[@]}"
+            rustfmt --check --edition 2024 src/*.rs
             touch $out
           '';
 
@@ -118,14 +119,14 @@
         };
 
         tests = pkgs.runCommand "pages-tests" {nativeBuildInputs = testInputs pkgs;} ''
-          bats ${self}/tests
+          PAGES_CLIENT=${self.packages.${pkgs.stdenv.hostPlatform.system}.pages}/bin/pages bats ${self}/tests
           touch $out
         '';
       });
 
     devShells = forAllSystems (pkgs: {
       default = pkgs.mkShell {
-        packages = testInputs pkgs ++ (with pkgs; [alejandra shellcheck shfmt]);
+        packages = testInputs pkgs ++ (with pkgs; [alejandra cargo clippy rustc rustfmt shellcheck shfmt]);
       };
     });
   };

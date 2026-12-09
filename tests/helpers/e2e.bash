@@ -3,7 +3,7 @@
 
 load helpers/server
 
-PAGES=${PAGES_CLIENT:-$BATS_TEST_DIRNAME/../bin/pages}
+PAGES=${PAGES_CLIENT:-$BATS_TEST_DIRNAME/../target/debug/pages}
 
 setup_e2e() {
   setup_server
@@ -42,7 +42,11 @@ EOF
 }
 
 pages() {
-  "${PAGES_TEST_BASH:-bash}" "$PAGES" "$@"
+  if [[ $(head -c 2 "$PAGES") == "#!" ]]; then
+    bash "$PAGES" "$@"
+  else
+    "$PAGES" "$@"
+  fi
 }
 
 answer() {
