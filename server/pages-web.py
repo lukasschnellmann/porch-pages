@@ -191,8 +191,8 @@ def mail(settings, entry):
     name = entry["name"]
     lang = language(entry.get("lang", ""))
     msg = EmailMessage()
-    msg["Subject"] = t(lang, "mail.subject")
-    msg["From"] = formataddr((settings["fromName"], settings["from"]))
+    msg["Subject"] = t(lang, "mail.subject", domain=settings["domain"])
+    msg["From"] = formataddr((settings.get("fromName") or "porch-pages", settings["from"]))
     msg["To"] = entry["email"]
     msg["Reply-To"] = settings["replyTo"]
     msg["Message-ID"] = make_msgid(domain=settings["from"].split("@")[1])

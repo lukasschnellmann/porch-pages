@@ -260,6 +260,7 @@ and the mail) and `mkPagesSite` (the page), and the folders and quotas with `mkP
 
 The page is built once per language: the default language at `/` and every language at
 `/<lang>/`. The form sends its language along, so the answer and the welcome mail use it too.
+The welcome mail comes from `fromName` in its settings, `porch-pages` if it is not set.
 
 #### Adding a language
 

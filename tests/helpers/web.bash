@@ -35,22 +35,25 @@ post() {
 settings() {
   cat >"$BATS_TEST_TMPDIR/settings.json" <<JSON
 {"domain": "pages.example.com", "port": 2222, "fingerprint": "SHA256:test", "quota": {}, "defaultQuota": 100,
- "maxFile": 20, "version": "9.9.9", "language": "de", "fromName": "Pages", "from": "no-reply@example.com",
+ "maxFile": 20, "version": "9.9.9", "language": "de", "from": "no-reply@example.com",
  "replyTo": "admin@example.com"}
 JSON
   echo "$BATS_TEST_TMPDIR/settings.json"
 }
 
 render_mail() {
-  python3 -I - "$WEB" "$(settings)" "$1" <<'PY'
+  python3 -I - "$WEB" "$(settings)" "$@" <<'PY'
 import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("web", sys.argv[1])
 web = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(web)
 settings = json.load(open(sys.argv[2]))
 web.DEFAULT = "de"
+if len(sys.argv) > 4:
+    settings["fromName"] = sys.argv[4]
 msg = web.mail(settings, {"name": "mia", "email": "mia@example.com", "lang": sys.argv[3], "anubis": True})
 print(msg["Subject"])
+print(msg["From"])
 print(msg.get_content())
 PY
 }

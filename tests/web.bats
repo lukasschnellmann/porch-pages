@@ -58,10 +58,13 @@ load helpers/web
 
 @test "the welcome mail is in the language of the request" {
   run render_mail en
-  assert_line --index 0 "Your access to Pages is ready"
+  assert_line --index 0 "Your access to pages.example.com is ready"
+  assert_line --index 1 'porch-pages <no-reply@example.com>'
   assert_line "     User pages-mia"
   run render_mail de
-  assert_line --index 0 "Dein Zugang für Pages ist bereit"
+  assert_line --index 0 "Dein Zugang für pages.example.com ist bereit"
+  run render_mail en "Example Sites"
+  assert_line --index 1 "Example Sites <no-reply@example.com>"
 }
 
 @test "every pages command in the mail and on the site exists" {
