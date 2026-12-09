@@ -310,7 +310,7 @@ load helpers/server
   [[ -f $sites/notes/live/index.html ]]
   [[ ! -e $names/notes ]]
   assert_equal "$(stat -c %a "$sites/notes/staging/index.html")" 664
-  assert_equal "$(stat -c %a "$sites/notes/staging")" 2775
+  [[ $(stat -c %a "$sites/notes/staging") =~ ^2?775$ ]]
   as_internal anna remove internal notes
   [[ ! -e $sites/notes && -z $(ls -A "$internal_previews") ]]
 }

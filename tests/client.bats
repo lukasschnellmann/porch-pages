@@ -261,7 +261,8 @@ load helpers/common
   assert_failure 1
   assert_line "These changes will go live at https://blog.pages.test/:"
   assert_line "  + new.html"
-  ! grep -q "release" "$stubs/calls"
+  run grep -q "release" "$stubs/calls"
+  assert_failure
 }
 
 @test "remove asks with the URL from the server" {
@@ -270,7 +271,8 @@ load helpers/common
   run pages remove blog
   assert_failure 1
   assert_called "ssh pages-test url public blog"
-  ! grep -q " remove " "$stubs/calls"
+  run grep -q " remove " "$stubs/calls"
+  assert_failure
   answer y
   run pages remove blog
   assert_success

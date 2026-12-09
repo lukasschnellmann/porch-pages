@@ -71,7 +71,8 @@ load helpers/admin
   assert_success
   assert_output "Replaced the key of lukas in $PAGES_USERS_FILE; commit and deploy."
   grep -qxF '    key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJSxHKSxJJ3CORDvJ2yyJSIRozCWfA/G3bpTS/4Lmzn9 lukas@pages";' "$PAGES_USERS_FILE"
-  ! grep -q AAAAIGs8 "$PAGES_USERS_FILE"
+  run grep -q AAAAIGs8 "$PAGES_USERS_FILE"
+  assert_failure
   grep -qxF '    anubis = true;' "$PAGES_USERS_FILE"
 }
 

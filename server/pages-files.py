@@ -15,9 +15,10 @@ def hidden(name):
 
 def extract(dest, max_mib, mode="private"):
     limit = int(max_mib) * 1024 * 1024
-    dir_mode, file_mode = (0o2775, 0o664) if mode == "shared" else (0o755, 0o644)
     dest = Path(dest)
     dest.mkdir()
+    inherited = dest.stat().st_mode & 0o2000
+    dir_mode, file_mode = (0o775 | inherited, 0o664) if mode == "shared" else (0o755, 0o644)
     dest.chmod(dir_mode)
     try:
         with tarfile.open(fileobj=sys.stdin.buffer, mode="r|*") as archive:

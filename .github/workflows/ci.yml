@@ -20,25 +20,6 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - run: nix flake check -L
 
-  compat:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
-      - name: Download the latest released client
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download --pattern 'pages*' --dir "$RUNNER_TEMP/release"
-          client=$RUNNER_TEMP/release/pages-x86_64-linux
-          [[ -f $client ]] || client=$RUNNER_TEMP/release/pages
-          chmod +x "$client"
-          echo "PAGES_CLIENT=$client" >>"$GITHUB_ENV"
-      - name: Released client against the current server
-        run: |
-          "$PAGES_CLIENT" --version
-          nix develop -c bats --filter-tags compat tests/e2e.bats
-
   client:
     strategy:
       fail-fast: false

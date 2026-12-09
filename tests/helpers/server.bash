@@ -18,6 +18,7 @@ setup_server() {
   export internal_domain=home.test
   mkdir -p "$people/anna" "$people/bob" "$names" "$protected" "$previews" "$internal_previews" "$sites"
   echo grafana >"$reserved"
+  chmod g+s "$sites" 2>/dev/null || true
   export pages_files=$BATS_TEST_TMPDIR/pages-files
   {
     echo "#!$(command -v bash)"

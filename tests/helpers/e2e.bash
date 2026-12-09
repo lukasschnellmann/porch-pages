@@ -7,16 +7,15 @@ PAGES=${PAGES_CLIENT:-$BATS_TEST_DIRNAME/../target/debug/pages}
 
 setup_e2e() {
   setup_server
-  rrsync=$(command -v rrsync)
-  unset PAGES_ADMIN_HOST PAGES_INTERNAL_DOMAIN PAGES_USERS_FILE PAGES_REQUESTS PAGES_TTY PAGES_SITES PAGES_PREVIEWS PAGES_RESERVED
-  export PAGES_HOST=pages-test PAGES_DOMAIN=pages.test PAGES_STATIC_DOMAIN=static.test
+  unset PAGES_ADMIN_HOST PAGES_USERS_FILE PAGES_REQUESTS PAGES_TTY
+  export PAGES_HOST=pages-test
   export E2E_PERSON=anna E2E_MAX_FILE=20
 
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   {
     echo "#!$(command -v bash)"
     echo "server=$SERVER"
-    declare -p people names protected previews rrsync pages_files domain static_domain | sed "s/^declare -x /export /"
+    declare -p people names protected previews sites internal_previews reserved pages_files domain internal_domain | sed "s/^declare -x /export /"
     cat <<'EOF'
 while [[ $1 == -* ]]; do
   [[ $1 != -o ]] || shift
@@ -28,7 +27,7 @@ if [[ $host == admin-test ]]; then
   exec bash -c "$*"
 fi
 export SSH_ORIGINAL_COMMAND="$*"
-exec bash "$server" "$E2E_PERSON" 100 "$E2E_MAX_FILE" false
+exec bash "$server" "$E2E_PERSON" 100 "$E2E_MAX_FILE" false "${E2E_INTERNAL:-false}"
 EOF
   } >"$BATS_TEST_TMPDIR/bin/ssh"
   chmod +x "$BATS_TEST_TMPDIR/bin/ssh"

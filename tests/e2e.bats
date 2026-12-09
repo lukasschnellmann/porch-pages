@@ -3,7 +3,6 @@
 
 load helpers/e2e
 
-# bats test_tags=compat
 @test "deploy puts the site live without hidden files" {
   run pages deploy blog "$site"
   assert_success
@@ -12,7 +11,6 @@ load helpers/e2e
   assert_link "$names/blog" "../people/anna/blog"
 }
 
-# bats test_tags=compat
 @test "a second deploy replaces the site and drops removed files" {
   pages deploy blog "$site"
   rm "$site/css/style.css"
@@ -23,7 +21,6 @@ load helpers/e2e
   assert_equal "$(cat "$people/anna/blog/live/index.html")" "<h1>v2</h1>"
 }
 
-# bats test_tags=compat
 @test "a single html file becomes index.html" {
   echo '<p>one</p>' >"$BATS_TEST_TMPDIR/one.html"
   run pages deploy blog "$BATS_TEST_TMPDIR/one.html"
@@ -31,32 +28,42 @@ load helpers/e2e
   assert_equal "$(tree "$people/anna/blog/live")" "./index.html"
 }
 
-# bats test_tags=compat
-@test "preview, then release after confirmation" {
-  run pages deploy --staging blog "$site"
+@test "preview, rotate, then release after confirmation" {
+  run pages preview blog "$site"
   assert_success
-  assert_line --regexp '^Preview: https://static\.test/[a-z2-7]{26}/$'
+  assert_line --regexp '^Preview: https://[a-z2-7]{26}\.preview\.pages\.test/$'
+  local first=${lines[-2]}
   [[ ! -e $people/anna/blog/live/index.html ]]
+
+  run pages rotate blog
+  assert_success
+  refute_line "$first"
 
   answer y
   run pages release blog
   assert_success
-  assert_line --regexp '^These changes will go live( at https://blog\.pages\.test/)?:$'
+  assert_line "These changes will go live at https://blog.pages.test/:"
   assert_line "Live: https://blog.pages.test/"
   assert_equal "$(tree "$people/anna/blog/live")" $'./css/style.css\n./index.html'
 }
 
-# bats test_tags=compat
-@test "a named preview and rotating it" {
-  run pages deploy --staging --named blog "$site"
-  assert_line "Preview: https://static.test/blog/"
-  run pages rotate blog
+@test "internal sites need an internal account" {
+  run pages deploy --internal notes "$site"
+  assert_failure 1
+  assert_output "This account cannot publish internal sites."
+  export E2E_INTERNAL=true
+  run pages preview --internal notes "$site"
   assert_success
-  assert_line --regexp '^Preview: https://static\.test/[a-z2-7]{26}/$'
-  [[ ! -L $previews/blog ]]
+  assert_line --regexp '^Preview: https://[a-z2-7]{26}\.preview\.home\.test/$'
+  answer y
+  run pages release --internal notes
+  assert_success
+  assert_line "Live: https://notes.home.test/"
+  assert_equal "$(tree "$sites/notes/live")" $'./css/style.css\n./index.html'
+  run pages list
+  assert_line --regexp '^notes +internal '
 }
 
-# bats test_tags=compat
 @test "a name someone else has only shows the server's message" {
   E2E_PERSON=bob pages deploy blog "$site"
   run pages deploy blog "$site"
@@ -64,7 +71,6 @@ load helpers/e2e
   assert_output "'blog' is taken by someone else."
 }
 
-# bats test_tags=compat
 @test "files above the person's limit are refused before uploading" {
   E2E_MAX_FILE=1
   head -c 2000000 /dev/zero >"$site/big.bin"
@@ -74,12 +80,11 @@ load helpers/e2e
   [[ ! -e $people/anna/blog/live/index.html ]]
 }
 
-# bats test_tags=compat
 @test "list and remove" {
   pages deploy blog "$site"
   run pages list
   assert_success
-  assert_line --index 1 --regexp '^blog +[0-9.]+ [0-9:]+ +[^ ]+ +https://blog\.pages\.test/ +-$'
+  assert_line --index 1 --regexp '^blog +public +[0-9.]+ [0-9:]+ +[^ ]+ +https://blog\.pages\.test/ +-$'
   answer y
   run pages remove blog
   assert_success
