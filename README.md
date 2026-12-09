@@ -3,8 +3,8 @@
 **Put a folder on the web with one command, from your own homelab.**
 
 ```sh
-pages deploy --staging blog ./public   # upload to a secret preview URL
-pages release blog                     # look at the changes, then go live at https://blog.pages.example.com
+pages preview blog ./public   # upload to a secret preview URL
+pages release blog            # look at the changes, then go live at https://blog.pages.example.com
 ```
 
 `pages` is a small program that publishes static sites to a homelab over SSH. It is a single
@@ -15,29 +15,30 @@ file without dependencies besides `ssh`, and runs on Linux, macOS and Windows.
 A site is a folder with an `index.html`, or a single HTML file. `pages deploy` uploads it and
 the homelab serves it at `https://<name>.<domain>`. Names are first come, first served.
 
-- **Previews.** `--staging` uploads to a preview at a secret, unguessable URL. `pages release`
-  shows what will change and copies the preview to the live site after you confirm.
-  `pages rotate` gives the preview a new URL when the old one got around.
+- **Previews.** `pages preview` uploads to a preview at a secret, unguessable URL
+  (`https://<id>.preview.<domain>`), each on its own origin. `pages release` shows what will
+  change and copies the preview to the live site after you confirm. `pages rotate` gives the
+  preview a new URL when the old one got around.
 - **Whole-site replacement.** Every upload replaces the site in one step: visitors see either the
   old or the new version, never a mix, and files you deleted locally disappear online.
 - **Guests on your porch.** People you approve get their own locked-down SSH account with a
   quota. They can only upload their own sites; there is no shell and no way to see anyone
   else's files. Access is requested through a web form and granted with `pages approve`.
-- **Inside the house.** On the admin's machine the same command publishes internal sites, only
-  reachable from the LAN and tailnet, and `--public` switches to the public ones.
+- **Inside the house.** Accounts marked internal also publish internal sites with `--internal`,
+  only reachable from the LAN and tailnet. These accounts only connect from there.
 
 | Command | What it does |
 | --- | --- |
-| `pages deploy [--staging] [--named] <name> <folder\|file.html>` | Upload a site, live or as preview |
+| `pages deploy <name> <folder\|file.html>` | Upload a site and go live |
+| `pages preview <name> <folder\|file.html>` | Upload to the secret preview |
 | `pages release <name>` | Show the preview's changes, then make it live |
 | `pages list` / `pages ls` | Sites with their URLs, sizes and the used quota |
-| `pages rotate [--named] <name>` | New preview URL; the old one stops working |
+| `pages rotate <name>` | New preview URL; the old one stops working |
 | `pages remove <name>` | Delete a site with its preview |
 | `pages --version` | Print the version |
 
-Flags may stand anywhere after the command; `--` ends them. `--named` uses the site name as
-preview id instead of a random one, which makes the preview guessable. Previews live under a path, so sites must use relative links (`style.css`, not
-`/style.css`).
+`--internal` works with `deploy`, `preview`, `release`, `rotate` and `remove` and acts on the
+internal site. Flags may stand anywhere after the command; `--` ends them.
 
 ## Installation
 
@@ -121,8 +122,7 @@ The package includes completions for fish.
      IdentitiesOnly yes
    ```
 
-`PAGES_HOST` overrides the SSH destination, `PAGES_DOMAIN` and `PAGES_STATIC_DOMAIN` the domains
-`pages` prints. `PAGES_SSH_COMMAND` replaces `ssh`, for example `ssh -i ~/.ssh/other`; a path with
+`PAGES_HOST` overrides the SSH destination. `PAGES_SSH_COMMAND` replaces `ssh`, for example `ssh -i ~/.ssh/other`; a path with
 spaces goes in double quotes.
 
 ## Under the hood
@@ -137,7 +137,7 @@ flowchart LR
   subgraph homelab[Homelab]
     sshd["sshd :2222"] --> server["pages-server<br/>(forced command)"]
     server --> files["pages-files<br/>(unpack, compare)"]
-    server --> disk[("/srv/pages<br/>/srv/static")]
+    server --> disk[("/srv/pages<br/>/srv/sites<br/>/srv/previews")]
     caddy[Caddy] --> disk
   end
   cli -- "ssh: prepare, upload, release, …" --> sshd
@@ -158,20 +158,19 @@ most 63 characters, since they become subdomains.
 
 | Command | Does | Prints |
 | --- | --- | --- |
-| `prepare <name> <staging\|live>` | Claims the name if free, creates the folder | `<largest file in MiB> <live URL>` |
-| `upload <name> <staging\|live>` | Reads a tar archive from stdin and swaps it in | Changes, one per line |
-| `preview <name> <named 0\|1> <rotate 0\|1>` | Creates, keeps or replaces the preview id | Preview URL |
-| `diff <name>` | Compares preview and live | Changes, one per line |
-| `release <name>` | Copies the preview to live | Live URL |
-| `list` | Own sites, tab-separated | `name, changed, size, live URL, preview URL`; last line `quota, used, limit` |
-| `remove <name>` | Deletes the site, its name, preview and Anubis marker | Nothing |
-| `rsync --server …` | Uploads of clients before 1.0, through `rrsync` | rsync protocol |
+| `prepare <scope> <name> <preview\|live>` | Claims the name if free, creates the folder | Largest file in MiB |
+| `upload <scope> <name> <preview\|live>` | Reads a tar archive from stdin and swaps it in | Changes, one per line |
+| `preview <scope> <name> <rotate 0\|1>` | Creates, keeps or replaces the preview id | Preview URL |
+| `diff <scope> <name>` | Compares preview and live | Changes, one per line |
+| `release <scope> <name>` | Copies the preview to live | Live URL |
+| `url <scope> <name>` | Checks the site exists | Live URL |
+| `list` | Own sites, tab-separated | `scope, name, changed, size, live URL, preview URL`; last line `quota, used, limit` |
+| `remove <scope> <name>` | Deletes the site, its name, preview and Anubis marker | Nothing |
 
+The scope is `public` or `internal`; the forced command decides which scopes an account may use.
 Changes are listed as `+ path` (new), `* path` (changed) and `- path` (deleted). Errors go to
-stderr with exit code 1. The server stays compatible with older clients: answers only gain fields
-at the end and commands are not renamed. A client that does not understand an answer asks the
-user to download the current version. `rsync` uploads are logged, so the command can be dropped
-once no one uses it.
+stderr with exit code 1. A client that does not understand an answer asks the user to download
+the current version.
 
 ### Deploying
 
@@ -201,7 +200,9 @@ site can use at most about half of it.
 /srv/pages/people/<person>/<site>/staging/   its preview
 /srv/pages/names/<site> -> ../people/<person>/<site>     who owns a name; Caddy serves names/<site>/live
 /srv/pages/protected/<site>                  marker: visitors solve an Anubis challenge
-/srv/static/<id> -> ../pages/people/<person>/<site>/staging   previews at https://<static domain>/<id>/
+/srv/sites/<site>/{live,staging}/            internal sites; group pages-internal, setgid
+/srv/previews/public/<id> -> /srv/pages/people/<person>/<site>/staging    https://<id>.preview.<domain>/
+/srv/previews/internal/<id> -> /srv/sites/<site>/staging                  https://<id>.preview.<internal domain>/
 ```
 
 A name belongs to whoever created its link in `names/` first. `names/`, `protected/` and the
@@ -216,8 +217,10 @@ preview folder have the sticky bit, so people can only remove their own links.
 - **Space**: a ZFS user quota per person (default 100 MiB, previews included) and a largest file
   per upload (default 20 MiB), both configurable per person.
 - **Previews**: ids are 128 random bits in base32, served with `noindex` and
-  `Referrer-Policy: no-referrer`. All previews share one origin, so they are for looking, not for
-  secrets.
+  `Referrer-Policy: no-referrer`, each on its own subdomain. Internal previews are only reachable
+  from the LAN and tailnet, like internal sites.
+- **Internal accounts**: they are in the group `pages-internal`, which sshd denies on the public
+  port, and their key only works from the LAN and tailnet (`from=`).
 - **Anubis**: people can choose that visitors of their sites solve a short browser challenge,
   which keeps AI scrapers out (and search engines too). Visitors from the LAN and tailnet are
   never challenged.
@@ -241,24 +244,24 @@ sequenceDiagram
 
 `pages reject <name>` deletes a request. The form accepts at most 20 open requests.
 
-### Admin mode
+### Internal sites
 
-When `PAGES_ADMIN_HOST` (a full SSH login on the homelab) and `PAGES_INTERNAL_DOMAIN` are set,
-sites are internal by default and `--public` selects the public ones. Internal sites are written
-over the admin login to `/srv/sites/<name>/{live,staging}` and served at
-`https://<name>.<internal domain>` to the LAN and tailnet only; their previews share
-`/srv/static`. Names of homelab services, listed in `/etc/homelab/reserved-sites`, are refused.
-Uploads use the same tar stream and atomic swap; comparing and swapping run as a small shell
-script on the homelab.
+Accounts whose forced command passes `true` as fifth argument may use the scope `internal`:
+sites in `/srv/sites/<name>/{live,staging}`, served at `https://<name>.<internal domain>` to the
+LAN and tailnet only. Names of homelab services, listed in `/etc/homelab/reserved-sites`, are
+refused, and `preview` is reserved in both scopes. Uploads use the same tar stream and atomic
+swap; files are group-writable, so everyone in `pages-internal` can change every internal site.
+
+The admin commands use a full SSH login on the homelab:
 
 | Variable | Meaning |
 | --- | --- |
 | `PAGES_HOST` | SSH destination of the own pages account |
-| `PAGES_ADMIN_HOST` | Full login on the homelab; enables admin mode |
-| `PAGES_INTERNAL_DOMAIN` | Internal sites are at `<name>.<this>` |
-| `PAGES_DOMAIN`, `PAGES_STATIC_DOMAIN` | Domains of public sites and previews |
-| `PAGES_USERS_FILE` | File `pages approve` adds people to |
+| `PAGES_ADMIN_HOST` | Full login on the homelab; enables `requests`, `approve`, `reject`, `rekey` |
+| `PAGES_USERS_FILE` | File `pages approve` and `pages rekey` change |
 | `PAGES_REQUESTS` | Folder with the access requests on the homelab |
+
+`pages rekey <person> <key|file.pub>` replaces a person's key in that file; commit and deploy.
 
 ### Running the server
 
@@ -269,13 +272,16 @@ server = inputs.porch-pages.lib.mkPagesServer pkgs {
   people = "/srv/pages/people";
   names = "/srv/pages/names";
   protected = "/srv/pages/protected";
-  previews = "/srv/static";
+  previews = "/srv/previews/public";
   domain = "pages.example.com";
-  staticDomain = "static.example.com";
+  sites = "/srv/sites";
+  internalPreviews = "/srv/previews/internal";
+  internalDomain = "home.example.com";
+  reserved = "/etc/homelab/reserved-sites";
 };
 # per person:
 users.users."pages-${person}".openssh.authorizedKeys.keys = [
-  ''restrict,command="${server}/bin/pages-server ${person} ${quota} ${maxFile} ${anubis}" ${key}''
+  ''restrict,command="${server}/bin/pages-server ${person} ${quota} ${maxFile} ${anubis} ${internal}" ${key}''
 ];
 ```
 
@@ -285,7 +291,7 @@ that is not in this repository.
 ### Development
 
 ```sh
-nix develop          # cargo, bats, shellcheck, shfmt, alejandra, rsync, python
+nix develop          # cargo, bats, shellcheck, shfmt, alejandra, python
 cargo build          # the client in target/debug/pages
 cargo test           # unit tests of the client
 bats tests           # all other tests, against target/debug/pages
@@ -297,9 +303,7 @@ The tests need no homelab. `tests/client.bats` replaces ssh with a stub that rec
 `tests/server.bats` runs the server against a temporary folder; `tests/e2e.bats` and
 `tests/admin.bats` connect the real client to the real server through a fake `ssh` that does
 what sshd and the forced command do. `PAGES_CLIENT` points the tests at another client.
-CI runs everything on Linux and builds and tests the client on macOS and Windows. A separate job runs the end-to-end tests tagged
-`compat` with the latest released client, so changes to the server cannot break clients people
-already downloaded.
+CI runs everything on Linux and builds and tests the client on macOS and Windows.
 
 To release, set `version` in `Cargo.toml`, commit, and push a tag `v<version>`. The release
 workflow checks that both match, runs the tests, builds the client for every system in the
