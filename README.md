@@ -111,8 +111,7 @@ The package includes completions for fish.
 
 1. Create a key: `ssh-keygen -t ed25519 -f ~/.ssh/pages -C pages`
 2. Request access with the form on `https://<domain>`, pasting the line from `~/.ssh/pages.pub`.
-3. Once approved, add the host to `~/.ssh/config` and compare the fingerprint ssh shows on the
-   first connection with the one on the form page:
+3. Once approved, add the host to `~/.ssh/config`:
 
    ```
    Host <domain>
@@ -121,6 +120,9 @@ The package includes completions for fish.
      IdentityFile ~/.ssh/pages
      IdentitiesOnly yes
    ```
+
+4. Run `ssh <domain>` once and compare the fingerprint ssh shows with the one on the form page.
+   `pages` never asks about unknown hosts and fails until the key is accepted.
 
 `PAGES_HOST` overrides the SSH destination. `PAGES_SSH_COMMAND` replaces `ssh`, for example `ssh -i ~/.ssh/other`; a path with
 spaces goes in double quotes.

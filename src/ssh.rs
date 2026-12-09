@@ -104,6 +104,11 @@ impl Ssh {
         let status = child.wait().map_err(|_| Fail(1))?;
         if status.success() {
             Ok(captured.trim_end_matches(['\n', '\r']).to_string())
+        } else if status.code() == Some(255) {
+            eprintln!(
+                "Could not connect to {target}. On the first connection, run `ssh {target}` once to check and accept its fingerprint. Otherwise check the Host entry in ~/.ssh/config and that your access was approved."
+            );
+            Err(Fail(255))
         } else {
             Err(Fail(status.code().filter(|code| *code != 0).unwrap_or(1)))
         }
