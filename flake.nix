@@ -18,21 +18,26 @@
       protected,
       previews,
       domain,
-      staticDomain,
+      sites,
+      internalPreviews,
+      internalDomain,
+      reserved,
     }:
       pkgs.writeShellApplication {
         name = "pages-server";
-        runtimeInputs = with pkgs; [coreutils findutils rsync util-linux];
+        runtimeInputs = with pkgs; [coreutils findutils gnugrep util-linux];
         text =
           ''
             people=${lib.escapeShellArg people}
             names=${lib.escapeShellArg names}
             protected=${lib.escapeShellArg protected}
             previews=${lib.escapeShellArg previews}
-            rrsync=${pkgs.rrsync}/bin/rrsync
             pages_files=${pkgs.writers.writePython3 "pages-files" {flakeIgnore = ["E501"];} (builtins.readFile ./server/pages-files.py)}
             domain=${lib.escapeShellArg domain}
-            static_domain=${lib.escapeShellArg staticDomain}
+            sites=${lib.escapeShellArg sites}
+            internal_previews=${lib.escapeShellArg internalPreviews}
+            internal_domain=${lib.escapeShellArg internalDomain}
+            reserved=${lib.escapeShellArg reserved}
           ''
           + builtins.readFile ./server/pages-server.sh;
       };
@@ -47,8 +52,6 @@
         gnutar
         jq
         python3
-        rrsync
-        rsync
       ];
   in {
     lib = {inherit mkPagesServer;};
@@ -113,9 +116,12 @@
           people = "/srv/pages/people";
           names = "/srv/pages/names";
           protected = "/srv/pages/protected";
-          previews = "/srv/static";
+          previews = "/srv/previews/public";
           domain = "pages.example.com";
-          staticDomain = "static.example.com";
+          sites = "/srv/sites";
+          internalPreviews = "/srv/previews/internal";
+          internalDomain = "home.example.com";
+          reserved = "/etc/homelab/reserved-sites";
         };
 
         tests = pkgs.runCommand "pages-tests" {nativeBuildInputs = testInputs pkgs;} ''

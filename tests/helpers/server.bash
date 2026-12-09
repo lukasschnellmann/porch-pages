@@ -10,19 +10,14 @@ setup_server() {
   export people=$root/pages/people
   export names=$root/pages/names
   export protected=$root/pages/protected
-  export previews=$root/static
+  export previews=$root/previews/public
+  export internal_previews=$root/previews/internal
+  export sites=$root/sites
+  export reserved=$root/reserved
   export domain=pages.test
-  export static_domain=static.test
-  export rrsync=$BATS_TEST_TMPDIR/rrsync
-  mkdir -p "$people/anna" "$people/bob" "$names" "$protected" "$previews"
-  {
-    echo "#!$(command -v bash)"
-    echo "out=$BATS_TEST_TMPDIR/rrsync.called"
-    cat <<'EOF'
-printf '%s\n' "$*" "$SSH_ORIGINAL_COMMAND" >"$out"
-EOF
-  } >"$rrsync"
-  chmod +x "$rrsync"
+  export internal_domain=home.test
+  mkdir -p "$people/anna" "$people/bob" "$names" "$protected" "$previews" "$internal_previews" "$sites"
+  echo grafana >"$reserved"
   export pages_files=$BATS_TEST_TMPDIR/pages-files
   {
     echo "#!$(command -v bash)"
@@ -37,11 +32,12 @@ EOF
   chmod +x "$BATS_TEST_TMPDIR/bin/logger"
   PATH=$BATS_TEST_TMPDIR/bin:$PATH
   anubis=false
+  internal=false
 }
 
 upload() {
-  local person=$1 name=$2 target=$3 dir=$4
-  (cd "$dir" && find . -type f | LC_ALL=C sort | tar -cf - -T -) | as "$person" upload "$name" "$target"
+  local person=$1 scope=$2 name=$3 target=$4 dir=$5
+  (cd "$dir" && find . -type f | LC_ALL=C sort | tar -cf - -T -) | as "$person" upload "$scope" "$name" "$target"
 }
 
 crafted_tar() {
@@ -68,11 +64,15 @@ out.close()
 as() {
   local person=$1
   shift
-  SSH_ORIGINAL_COMMAND="$*" bash "$SERVER" "$person" 100 20 "$anubis"
+  SSH_ORIGINAL_COMMAND="$*" bash "$SERVER" "$person" 100 20 "$anubis" "$internal"
+}
+
+as_internal() {
+  internal=true as "$@"
 }
 
 site_with_staging() {
-  as "$1" prepare "$2" staging >/dev/null
+  as "$1" prepare public "$2" preview >/dev/null
   echo "<h1>$2</h1>" >"$people/$1/$2/staging/index.html"
 }
 

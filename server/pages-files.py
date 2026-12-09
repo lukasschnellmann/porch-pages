@@ -13,10 +13,12 @@ def hidden(name):
     return any(part.startswith(".") for part in PurePosixPath(name).parts if part != ".")
 
 
-def extract(dest, max_mib):
+def extract(dest, max_mib, mode="private"):
     limit = int(max_mib) * 1024 * 1024
+    dir_mode, file_mode = (0o2775, 0o664) if mode == "shared" else (0o755, 0o644)
     dest = Path(dest)
-    dest.mkdir(mode=0o755)
+    dest.mkdir()
+    dest.chmod(dir_mode)
     try:
         with tarfile.open(fileobj=sys.stdin.buffer, mode="r|*") as archive:
             for member in archive:
@@ -29,7 +31,7 @@ def extract(dest, max_mib):
                 if member.size > limit:
                     raise Refused(f"Files larger than {max_mib} MiB are not accepted: {member.name}")
                 member = tarfile.data_filter(member, str(dest))
-                member = member.replace(mode=0o755 if member.isdir() else 0o644, deep=False)
+                member = member.replace(mode=dir_mode if member.isdir() else file_mode, deep=False)
                 archive.extract(member, dest, filter="fully_trusted")
     except tarfile.FilterError as error:
         raise Refused(f"Refused path in the upload: {error}")
@@ -66,7 +68,7 @@ def changes(old, new):
 def main():
     commands = {"extract": extract, "changes": changes}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
-        sys.exit("Usage: pages-files extract <dest> <max MiB> | changes <old> <new>")
+        sys.exit("Usage: pages-files extract <dest> <max MiB> [shared] | changes <old> <new>")
     try:
         commands[sys.argv[1]](*sys.argv[2:])
     except Refused as error:
