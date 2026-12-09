@@ -55,8 +55,6 @@ EOF
 setup() {
   unset PAGES_ADMIN_HOST PAGES_INTERNAL_DOMAIN PAGES_USERS_FILE PAGES_REQUESTS PAGES_TTY PAGES_SITES PAGES_PREVIEWS PAGES_RESERVED
   export PAGES_HOST=pages-test
-  export PAGES_DOMAIN=pages.test
-  export PAGES_STATIC_DOMAIN=static.test
   setup_stubs
   site=$BATS_TEST_TMPDIR/site
   mkdir -p "$site"
@@ -65,7 +63,6 @@ setup() {
 
 as_admin() {
   export PAGES_ADMIN_HOST=admin-test
-  export PAGES_INTERNAL_DOMAIN=home.test
 }
 
 pages() {
