@@ -241,22 +241,23 @@ sequenceDiagram
   participant P as Person
   participant F as Form (pages-request)
   participant A as Admin (pages)
-  participant N as NixOS config
+  participant S as Homelab (pages-admin, pages-setup)
   participant W as pages-welcome
   P->>F: name, e-mail, ed25519 key, Anubis choice
   F->>F: validate, store /var/lib/pages-requests/<name>.json
   A->>F: pages requests (over SSH)
-  A->>N: pages approve <name> adds the person to pages-users.json
-  A->>N: commit and deploy: account, key, quota
+  A->>S: pages approve <name>: pages-admin adds the person to users.json
+  S->>S: pages-setup creates the account, folder and quota; sshd reads the key from users.json
   W->>P: welcome mail with the setup steps, then delete the address
 ```
 
-`pages reject <name>` deletes a request. The form accepts at most 20 open requests.
+`pages reject <name>` deletes a request, `pages revoke <name>` takes access away again and deletes
+the account with its sites and previews. Nothing needs a deploy. The form accepts at most 20 open requests.
 
 The form, the welcome mail and the page with the setup steps come from
 [server/pages-web.py](server/pages-web.py). The flake builds them with `mkPagesWeb` (the form
 and the mail) and `mkPagesSite` (the page), and the folders and quotas with `mkPagesSetup`.
-`keyPattern` is the key format that `pages approve` writes into the configuration.
+`keyPattern` is the key format the form, `pages-admin` and `pages-keys` accept.
 
 The page is built once per language: the default language at `/` and every language at
 `/<lang>/`. The form sends its language along, so the answer and the welcome mail use it too.
@@ -282,14 +283,13 @@ The admin commands use a full SSH login on the homelab:
 | Variable | Meaning |
 | --- | --- |
 | `PAGES_HOST` | SSH destination of the own pages account; required |
-| `PAGES_ADMIN_HOST` | Full login on the homelab; enables `requests`, `approve`, `reject`, `rekey` |
-| `PAGES_USERS_FILE` | JSON file `pages approve` and `pages rekey` change |
-| `PAGES_REQUESTS` | Folder with the access requests on the homelab |
+| `PAGES_ADMIN_HOST` | Full login on the homelab; enables `requests`, `approve`, `reject`, `rekey`, `revoke` |
 
-`pages rekey <person> <key|file.pub>` replaces a person's key in that file; commit and deploy.
+The admin commands run `pages-admin` on the homelab, which changes `/var/lib/pages/users.json`
+under a lock. `pages rekey <person> <key|file.pub>` replaces a person's key; it works right away.
 
-The users file is a JSON object with one entry per person; the NixOS configuration reads it with
-`builtins.fromJSON`. Other fields of an entry, such as `quota` or `internal`, stay as they are:
+The users file is a JSON object with one entry per person. `quota`, `maxFile`, `anubis` and
+`internal` are optional; other fields stay as they are:
 
 ```json
 {
@@ -316,13 +316,19 @@ server = inputs.porch-pages.lib.mkPagesServer pkgs {
   internalDomain = "home.example.com";
   reserved = "/etc/homelab/reserved-sites";
 };
-# per person:
-users.users."pages-${person}".openssh.authorizedKeys.keys = [
-  ''restrict,command="${server}/bin/pages-server ${person} ${quota} ${maxFile} ${anubis} ${internal}" ${key}''
-];
 ```
 
-Accounts, Caddy and Anubis are part of a NixOS module that is not in this repository.
+The accounts come from `/var/lib/pages/users.json` at runtime, not from the configuration:
+
+- `mkPagesKeys` builds `pages-keys`, the `AuthorizedKeysCommand` for the group `pages`. It prints
+  `restrict,command="pages-server <person> <quota> <maxFile> <anubis> <internal>" <key>` for the
+  account sshd asks about, so a changed key works on the next connection.
+- `mkPagesSetup` builds `pages-setup`, which runs as root whenever `users.json` changes (a
+  systemd path unit): it creates and removes the `pages-<person>` accounts (`users.mutableUsers`
+  must be on), folders and ZFS quotas, and writes the names for the form and the welcome mail.
+- `mkPagesAdmin` builds `pages-admin` for the admin's login on the homelab.
+
+Caddy and Anubis are part of a NixOS module that is not in this repository.
 
 ### Development
 

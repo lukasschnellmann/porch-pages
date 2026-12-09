@@ -58,6 +58,8 @@
         ${mkPagesWeb pkgs}/bin/pages-web site ${./server/site.html} ${pkgs.writeText "pages-site.json" (builtins.toJSON ({inherit version;} // settings))} $out
       '';
 
+    keyPattern = lib.removeSuffix "\n" (builtins.readFile ./server/key.regex);
+
     mkPagesSetup = pkgs: {
       zfs,
       dir,
@@ -67,12 +69,15 @@
       protected,
       previews,
       users,
+      taken,
+      defaultQuota,
       adopt,
       adoptTo,
     }:
       pkgs.writeShellApplication {
         name = "pages-setup";
-        runtimeInputs = [zfs pkgs.coreutils];
+        excludeShellChecks = ["SC2016"];
+        runtimeInputs = [zfs pkgs.coreutils pkgs.getent pkgs.jq pkgs.shadow];
         text =
           ''
             dir=${lib.escapeShellArg dir}
@@ -81,12 +86,54 @@
             names=${lib.escapeShellArg names}
             protected=${lib.escapeShellArg protected}
             previews=${lib.escapeShellArg previews}
-            declare -A quota=(${lib.concatStrings (lib.mapAttrsToList (person: user: "[${person}]=${toString user.quota} ") users)})
-            declare -A protect=(${lib.concatStrings (lib.mapAttrsToList (person: user: "[${person}]=${lib.boolToString user.anubis} ") users)})
+            users=${lib.escapeShellArg users}
+            taken=${lib.escapeShellArg taken}
+            default_quota=${toString defaultQuota}
+            shell=${pkgs.bash}/bin/bash
             adopt=(${lib.escapeShellArgs adopt})
             adopt_to=${lib.escapeShellArg adoptTo}
           ''
           + builtins.readFile ./server/pages-setup.sh;
+      };
+
+    mkPagesAdmin = pkgs: {
+      users,
+      requests,
+    }:
+      pkgs.writeShellApplication {
+        name = "pages-admin";
+        excludeShellChecks = ["SC2016"];
+        runtimeInputs = with pkgs; [coreutils jq util-linux];
+        text =
+          ''
+            users=${lib.escapeShellArg users}
+            requests=${lib.escapeShellArg requests}
+            key_regex=${lib.escapeShellArg keyPattern}
+          ''
+          + builtins.readFile ./server/pages-admin.sh;
+      };
+
+    mkPagesKeys = pkgs: {
+      users,
+      server,
+      defaultQuota,
+      defaultMaxFile,
+      internalFrom,
+    }:
+      pkgs.writeShellApplication {
+        name = "pages-keys";
+        excludeShellChecks = ["SC2016"];
+        runtimeInputs = [pkgs.jq];
+        text =
+          ''
+            users=${lib.escapeShellArg users}
+            server=${lib.escapeShellArg server}
+            key_regex=${lib.escapeShellArg keyPattern}
+            default_quota=${toString defaultQuota}
+            default_max_file=${toString defaultMaxFile}
+            internal_from=${lib.escapeShellArg internalFrom}
+          ''
+          + builtins.readFile ./server/pages-keys.sh;
       };
 
     testInputs = pkgs:
@@ -100,11 +147,11 @@
         jq
         python3
         curl
+        util-linux
       ];
   in {
     lib = {
-      inherit mkPagesServer mkPagesWeb mkPagesSite mkPagesSetup;
-      keyPattern = lib.removeSuffix "\n" (builtins.readFile ./server/key.regex);
+      inherit mkPagesServer mkPagesWeb mkPagesSite mkPagesSetup mkPagesAdmin mkPagesKeys keyPattern;
     };
 
     packages = forAllSystems (pkgs: {
@@ -173,6 +220,34 @@
           internalPreviews = "/srv/previews/internal";
           internalDomain = "home.example.com";
           reserved = "/etc/homelab/reserved-sites";
+        };
+
+        admin = mkPagesAdmin pkgs {
+          users = "/var/lib/pages/users.json";
+          requests = "/var/lib/pages-requests";
+        };
+
+        keys = mkPagesKeys pkgs {
+          users = "/var/lib/pages/users.json";
+          server = "/run/current-system/sw/bin/pages-server";
+          defaultQuota = 100;
+          defaultMaxFile = 20;
+          internalFrom = "192.168.0.0/16";
+        };
+
+        setup = mkPagesSetup pkgs {
+          inherit (pkgs) zfs;
+          dir = "/srv/pages";
+          people = "/srv/pages/people";
+          dataset = "tank/pages";
+          names = "/srv/pages/names";
+          protected = "/srv/pages/protected";
+          previews = "/srv/previews/public";
+          users = "/var/lib/pages/users.json";
+          taken = "/var/lib/pages/taken";
+          defaultQuota = 100;
+          adopt = [];
+          adoptTo = "";
         };
 
         site = mkPagesSite pkgs {

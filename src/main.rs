@@ -16,8 +16,6 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub struct Config {
     host: String,
     admin_host: String,
-    requests: String,
-    users_file: String,
 }
 
 fn var(name: &str, default: &str) -> String {
@@ -32,8 +30,6 @@ impl Config {
         Config {
             host: var("PAGES_HOST", ""),
             admin_host: var("PAGES_ADMIN_HOST", ""),
-            requests: var("PAGES_REQUESTS", "/var/lib/pages-requests"),
-            users_file: var("PAGES_USERS_FILE", ""),
         }
     }
 
@@ -48,7 +44,7 @@ impl Config {
         );
         if !self.admin_host.is_empty() {
             text.push_str(
-                "  pages requests\n  pages approve <person>\n  pages reject <person>\n  pages rekey <person> <key|file.pub>\n",
+                "  pages requests\n  pages approve <person>\n  pages reject <person>\n  pages rekey <person> <key|file.pub>\n  pages revoke <person>\n",
             );
         }
         text.push_str(
@@ -240,6 +236,7 @@ fn run(app: &App, command: &str, args: &[String]) -> Res {
         "approve" => admin::approve(app, args),
         "reject" => admin::reject(app, args),
         "rekey" => admin::rekey(app, args),
+        "revoke" => admin::revoke(app, args),
         _ => {
             eprintln!("Unknown command '{command}'.");
             Err(app.cfg.usage())

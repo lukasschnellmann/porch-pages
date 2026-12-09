@@ -1,8 +1,4 @@
-# shellcheck shell=bash disable=SC2154
-# Runs as root on every switch: dataset, folders and quotas per person, takeovers,
-# and deletion of everything that belonged to people no longer configured.
-# dir, people, dataset, names, protected, previews, quota (person -> MiB), protect (person -> true|false),
-# adopt and adopt_to are set by mkPagesSetup.
+# shellcheck shell=bash disable=SC2154,SC2016
 
 set -euo pipefail
 shopt -s nullglob
@@ -20,9 +16,51 @@ install -d -o root -g pages -m 1775 "$names"
 # Markers for Anubis, one per site; sticky like names, so people only remove their own.
 install -d -o root -g pages -m 1775 "$protected"
 
+: "${users:?}" "${taken:?}" "${default_quota:?}"
+if ! jq -e 'type == "object"' "$users" >/dev/null 2>&1; then
+  echo "$users is missing or not a JSON object; nothing changed." >&2
+  exit 1
+fi
+declare -A quota=() protect=() internal=()
+while IFS=$'\t' read -r person q a i; do
+  quota[$person]=$q
+  protect[$person]=$a
+  internal[$person]=$i
+done < <(jq -r --arg dq "$default_quota" '
+    to_entries[]
+    | select((.key | test("^[a-z][a-z0-9]{1,19}$")) and (.value | type) == "object")
+    | ((.value.quota // $dq) | tostring) as $q
+    | select($q | test("^[0-9]+$"))
+    | [.key, $q, (.value.anubis == true), (.value.internal == true)]
+    | @tsv' "$users")
+
+pages_gid=$(getent group pages | cut -d: -f3)
+for person in "${!quota[@]}"; do
+  account=pages-$person
+  groups=
+  [[ ${internal[$person]} != true ]] || groups=pages-internal
+  if ! getent passwd "$account" >/dev/null; then
+    useradd --system --gid pages ${groups:+--groups "$groups"} --home-dir "$people/$person" --no-create-home --shell "$shell" "$account"
+    echo "Created $account"
+  else
+    usermod --groups "$groups" "$account"
+  fi
+done
+while IFS=: read -r account _ _ gid _; do
+  [[ $gid == "$pages_gid" && $account == pages-* ]] || continue
+  [[ -v quota[${account#pages-}] ]] && continue
+  userdel "$account"
+  echo "Removed $account"
+done < <(getent passwd)
+
+printf '%s\n' "${!quota[@]}" | LC_ALL=C sort >"$taken.new"
+chmod 0644 "$taken.new"
+mv -f "$taken.new" "$taken"
+
 for person in "${!quota[@]}"; do
   # Only Caddy may enter besides the owner; files are world-readable but unreachable.
   install -d -o "pages-$person" -g caddy -m 0750 "$people/$person"
+  [[ $(stat -c %U "$people/$person") == "pages-$person" ]] || chown -R "pages-$person" "$people/$person"
   zfs set "userquota@pages-$person=${quota[$person]}M" "$dataset"
 done
 
