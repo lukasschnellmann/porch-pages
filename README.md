@@ -246,6 +246,21 @@ sequenceDiagram
 
 `pages reject <name>` deletes a request. The form accepts at most 20 open requests.
 
+The form, the welcome mail and the page with the setup steps come from
+[server/pages-web.py](server/pages-web.py). The flake builds them with `mkPagesWeb` (the form
+and the mail) and `mkPagesSite` (the page), and the folders and quotas with `mkPagesSetup`.
+`keyPattern` is the key format that `pages approve` writes into the configuration.
+
+The page is built once per language: the default language at `/` and every language at
+`/<lang>/`. The form sends its language along, so the answer and the welcome mail use it too.
+
+#### Adding a language
+
+All texts are in [server/locales](server/locales), one JSON file per language with the same keys
+as `en.json`. To add one, copy `en.json` to `<lang>.json`, translate the values and keep the
+`{placeholders}`. Texts that are missing fall back to the default language, then to English.
+`bats tests/web.bats` checks that every file has all keys.
+
 ### Internal sites
 
 Accounts whose forced command passes `true` as fifth argument may use the scope `internal`:
@@ -287,8 +302,7 @@ users.users."pages-${person}".openssh.authorizedKeys.keys = [
 ];
 ```
 
-Accounts, quotas, Caddy, Anubis, the request form and the welcome mail are part of a NixOS module
-that is not in this repository.
+Accounts, Caddy and Anubis are part of a NixOS module that is not in this repository.
 
 ### Development
 

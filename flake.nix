@@ -42,6 +42,53 @@
           + builtins.readFile ./server/pages-server.sh;
       };
 
+    mkPagesWeb = pkgs: let
+      script = pkgs.writers.writePython3 "pages-web.py" {flakeIgnore = ["E501"];} (builtins.readFile ./server/pages-web.py);
+    in
+      pkgs.writeShellApplication {
+        name = "pages-web";
+        text = ''
+          export PAGES_LOCALES=${./server/locales}
+          exec ${script} "$@"
+        '';
+      };
+
+    mkPagesSite = pkgs: settings:
+      pkgs.runCommand "pages-site" {} ''
+        ${mkPagesWeb pkgs}/bin/pages-web site ${./server/site.html} ${pkgs.writeText "pages-site.json" (builtins.toJSON ({inherit version;} // settings))} $out
+      '';
+
+    mkPagesSetup = pkgs: {
+      zfs,
+      dir,
+      people,
+      dataset,
+      names,
+      protected,
+      previews,
+      users,
+      adopt,
+      adoptTo,
+    }:
+      pkgs.writeShellApplication {
+        name = "pages-setup";
+        runtimeInputs = [zfs pkgs.coreutils];
+        text =
+          ''
+            dir=${lib.escapeShellArg dir}
+            people=${lib.escapeShellArg people}
+            dataset=${lib.escapeShellArg dataset}
+            names=${lib.escapeShellArg names}
+            protected=${lib.escapeShellArg protected}
+            previews=${lib.escapeShellArg previews}
+            declare -A quota=(${lib.concatStrings (lib.mapAttrsToList (person: user: "[${person}]=${toString user.quota} ") users)})
+            declare -A protect=(${lib.concatStrings (lib.mapAttrsToList (person: user: "[${person}]=${lib.boolToString user.anubis} ") users)})
+            adopt=(${lib.escapeShellArgs adopt})
+            adopt_to=${lib.escapeShellArg adoptTo}
+          ''
+          + builtins.readFile ./server/pages-setup.sh;
+      };
+
     testInputs = pkgs:
       with pkgs; [
         (bats.withLibraries (p: [p.bats-assert p.bats-support]))
@@ -52,9 +99,13 @@
         gnutar
         jq
         python3
+        curl
       ];
   in {
-    lib = {inherit mkPagesServer;};
+    lib = {
+      inherit mkPagesServer mkPagesWeb mkPagesSite mkPagesSetup;
+      keyPattern = lib.removeSuffix "\n" (builtins.readFile ./server/key.regex);
+    };
 
     packages = forAllSystems (pkgs: {
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.pages;
@@ -122,6 +173,15 @@
           internalPreviews = "/srv/previews/internal";
           internalDomain = "home.example.com";
           reserved = "/etc/homelab/reserved-sites";
+        };
+
+        site = mkPagesSite pkgs {
+          domain = "pages.example.com";
+          port = 2222;
+          fingerprint = "SHA256:test";
+          quota = 100;
+          maxFile = 20;
+          language = "de";
         };
 
         tests = pkgs.runCommand "pages-tests" {nativeBuildInputs = testInputs pkgs;} ''

@@ -3,3 +3,4 @@ result
 result-*
 .bats/
 /target
+__pycache__/

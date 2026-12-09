@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pages</title>
+<style>
+  :root {
+    --fg: #1d1d1f; --muted: #5f6368; --bg: #fff; --panel: #f4f4f6;
+    --line: #d9d9de; --accent: #2557d6; --accent-fg: #fff;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #e8e8ea; --muted: #a0a0a8; --bg: #161618; --panel: #212125;
+      --line: #36363c; --accent: #8ab4ff; --accent-fg: #0d1a33;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 3rem 1rem 4rem;
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--fg); background: var(--bg);
+  }
+  main { max-width: 40rem; margin: 0 auto; }
+  h1 { font-size: 2rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
+  h2 { font-size: 1.15rem; margin: 2.5rem 0 .5rem; }
+  h3 { font-size: 1rem; margin: 1.5rem 0 .4rem; }
+  .lead { color: var(--muted); margin: 0 0 1rem; }
+  ol { padding-left: 1.25rem; }
+  li { margin: .35rem 0; }
+  code, pre { font: .9em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  code { background: var(--panel); padding: .1em .35em; border-radius: 4px; }
+  pre {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: .75rem 1rem; overflow-x: auto; margin: .5rem 0 1rem;
+  }
+  pre code { background: none; padding: 0; }
+  form { display: grid; gap: 1rem; margin-top: 1rem; }
+  label { display: grid; gap: .3rem; font-weight: 600; }
+  label span { font-weight: 400; color: var(--muted); font-size: .9rem; }
+  input, textarea {
+    font: inherit; color: inherit; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: .55rem .7rem; width: 100%;
+  }
+  textarea { resize: vertical; }
+  textarea.key { font: .85rem/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button {
+    justify-self: start; font: inherit; font-weight: 600; cursor: pointer;
+    color: var(--accent-fg); background: var(--accent);
+    border: 0; border-radius: 8px; padding: .6rem 1.2rem;
+  }
+  label.check { display: flex; gap: .6rem; align-items: start; }
+  label.check input { width: auto; margin: .3rem 0 0; accent-color: var(--accent); }
+  label.check span { display: block; margin-top: .2rem; }
+  .note { color: var(--muted); font-size: .9rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  td { padding: .3rem .5rem .3rem 0; vertical-align: top; }
+  td:first-child { white-space: nowrap; }
+  nav.languages { float: right; font-size: .9rem; }
+  nav.languages a { color: inherit; margin-left: .5rem; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .8rem; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  {languages}
+  <h1>Pages</h1>
+  <p class="lead">{{page.lead}}</p>
+
+  <h2>{{page.key.title}}</h2>
+  <p>{{page.key.terminal}}</p>
+  <pre><code>ssh-keygen -t ed25519 -f ~/.ssh/pages -C pages</code></pre>
+  <p class="note">{{page.key.windows}}</p>
+  <pre><code>New-Item -ItemType Directory -Force $HOME\.ssh | Out-Null
+ssh-keygen -t ed25519 -f $HOME\.ssh\pages -C pages</code></pre>
+  <p>{{page.key.show}}</p>
+  <pre><code>cat ~/.ssh/pages.pub</code></pre>
+  <p class="note">{{page.key.note}}</p>
+
+  <h2>{{page.form.title}}</h2>
+  <form method="post" action="/request">
+    <input type="hidden" name="lang" value="{lang}">
+    <label>{{page.form.name}}
+      <span>{{page.form.name.hint}}</span>
+      <input name="name" required pattern="[a-z][a-z0-9]{1,19}" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
+    </label>
+    <label>{{page.form.email}}
+      <span>{{page.form.email.hint}}</span>
+      <input name="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false">
+    </label>
+    <label>{{page.form.key}}
+      <span>{{page.form.key.hint}}</span>
+      <textarea class="key" name="key" required rows="3" maxlength="400" spellcheck="false" placeholder="ssh-ed25519 AAAA… pages"></textarea>
+    </label>
+    <label>{{page.form.message}}
+      <span>{{page.form.message.hint}}</span>
+      <textarea name="message" rows="3" maxlength="500"></textarea>
+    </label>
+    <label class="check">
+      <input type="checkbox" name="anubis" value="1" checked>
+      <div>{{page.form.anubis}}
+        <span>{{page.form.anubis.hint}}</span>
+      </div>
+    </label>
+    <button type="submit">{{page.form.submit}}</button>
+  </form>
+
+  <h2 id="programm">{{page.setup.title}}</h2>
+  <p>{{page.setup.intro}}</p>
+
+  <h3>Linux {{page.and}} macOS</h3>
+  <pre><code>mkdir -p ~/.local/bin
+curl -fLo ~/.local/bin/pages https://github.com/lukasschnellmann/porch-pages/releases/download/v{version}/pages-x86_64-linux
+chmod +x ~/.local/bin/pages</code></pre>
+  <p class="note">{{page.setup.files}}</p>
+
+  <h3>Windows</h3>
+  <p>{{page.setup.powershell}}</p>
+  <pre><code>$dir = "$env:LOCALAPPDATA\Programs\pages"
+New-Item -ItemType Directory -Force $dir | Out-Null
+Invoke-WebRequest https://github.com/lukasschnellmann/porch-pages/releases/download/v{version}/pages-x86_64-windows.exe -OutFile "$dir\pages.exe"
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$dir", "User")</code></pre>
+  <p class="note">{{page.setup.terminal}}</p>
+
+  <p>{{page.setup.config}}</p>
+  <pre><code>Host {domain}
+  Port {port}
+  User pages-NAME
+  IdentityFile ~/.ssh/pages
+  IdentitiesOnly yes</code></pre>
+  <p>{{page.setup.fingerprint}}<br>
+  <code>{fingerprint}</code></p>
+  <p class="note">{{page.setup.fingerprint.note}}</p>
+
+  <h2>{{page.upload.title}}</h2>
+  <table>
+    <tr><td><code>pages preview blog ./public</code></td><td>{{page.upload.preview}}</td></tr>
+    <tr><td><code>pages release blog</code></td><td>{{page.upload.release}}</td></tr>
+    <tr><td><code>pages deploy blog ./index.html</code></td><td>{{page.upload.deploy}}</td></tr>
+    <tr><td><code>pages ls</code></td><td>{{page.upload.list}}</td></tr>
+    <tr><td><code>pages remove blog</code></td><td>{{page.upload.remove}}</td></tr>
+  </table>
+  <p class="note">{{page.upload.note}}</p>
+
+  <footer>pages <a href="https://github.com/lukasschnellmann/porch-pages/releases/tag/v{version}">{version}</a>
+  {{page.by}} Lukas Schnellmann · <a href="https://github.com/lukasschnellmann/porch-pages">GitHub</a> · MIT</footer>
+</main>
+</body>
+</html>
