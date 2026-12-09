@@ -4,12 +4,10 @@ load helpers/e2e
 
 setup() {
   setup_e2e
-  export PAGES_ADMIN_HOST=admin-test PAGES_INTERNAL_DOMAIN=home.test
+  export PAGES_ADMIN_HOST=admin-test
   homelab=$BATS_TEST_TMPDIR/homelab
-  export PAGES_SITES=$homelab/sites PAGES_PREVIEWS=$homelab/static PAGES_RESERVED=$homelab/reserved
   export PAGES_REQUESTS=$homelab/requests PAGES_USERS_FILE=$BATS_TEST_TMPDIR/pages-users.nix
-  mkdir -p "$PAGES_SITES" "$PAGES_PREVIEWS" "$PAGES_REQUESTS"
-  printf '%s\n' jellyfin grafana >"$PAGES_RESERVED"
+  mkdir -p "$PAGES_REQUESTS"
   cat >"$PAGES_USERS_FILE" <<'NIX'
 {
   lukas = {

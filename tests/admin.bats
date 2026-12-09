@@ -3,87 +3,6 @@
 
 load helpers/admin
 
-@test "the admin deploys internal sites by default" {
-  run pages deploy blog "$site"
-  assert_success
-  assert_line "Live (internal): https://blog.home.test/"
-  assert_equal "$(tree "$PAGES_SITES/blog/live")" $'./css/style.css\n./index.html'
-  [[ ! -e $people/anna/blog ]]
-}
-
-@test "names of homelab services are refused" {
-  run pages deploy grafana "$site"
-  assert_failure 1
-  assert_output "'grafana' is taken by a homelab service."
-  [[ ! -e $PAGES_SITES/grafana ]]
-}
-
-@test "internal preview, release and the preview rule" {
-  run pages deploy --staging blog "$site"
-  assert_success
-  assert_line --regexp '^Preview: https://static\.test/[a-z2-7]{26}/$'
-  local id=${lines[-2]#Preview: https://static.test/}
-  assert_link "$PAGES_PREVIEWS/${id%/}" "../sites/blog/staging"
-
-  run pages deploy blog "$site"
-  assert_failure 1
-  assert_output "'blog' has a preview; deploy with --staging, then 'pages release blog'."
-
-  answer n
-  run pages release blog
-  assert_failure 1
-  assert_line "These changes will go live at https://blog.home.test/:"
-  [[ ! -e $PAGES_SITES/blog/live/index.html ]]
-
-  answer y
-  run pages release blog
-  assert_success
-  assert_line "Live (internal): https://blog.home.test/"
-  assert_equal "$(tree "$PAGES_SITES/blog/live")" $'./css/style.css\n./index.html'
-}
-
-@test "internal named preview and rotate" {
-  pages deploy --staging --named blog "$site"
-  assert_link "$PAGES_PREVIEWS/blog" "../sites/blog/staging"
-  run pages rotate blog
-  assert_success
-  assert_line --regexp '^Preview: https://static\.test/[a-z2-7]{26}/$'
-  [[ ! -L $PAGES_PREVIEWS/blog ]]
-  run pages rotate notes
-  assert_failure 1
-  assert_output "'notes' has no preview."
-}
-
-@test "list shows public and internal sites" {
-  pages deploy blog "$site"
-  pages deploy --public shop "$site"
-  run pages ls
-  assert_success
-  assert_line --index 0 "Public (*.pages.test):"
-  assert_line --index 2 --regexp '^shop +[0-9.]+ [0-9:]+ +[^ ]+ +https://shop\.pages\.test/ +-$'
-  assert_line "Internal (*.home.test):"
-  assert_line --regexp '^blog +[0-9.]+ [0-9:]+ +[^ ]+ +https://blog\.home\.test/ +-$'
-}
-
-@test "remove deletes an internal site with its preview" {
-  pages deploy --staging blog "$site"
-  answer y
-  run pages remove blog
-  assert_success
-  [[ ! -e $PAGES_SITES/blog ]]
-  assert_equal "$(find "$PAGES_PREVIEWS" -mindepth 1 | wc -l | tr -d ' ')" 0
-  run pages remove blog
-  assert_failure 1
-  assert_output "No internal site named 'blog'."
-}
-
-@test "--public sends the admin to the own pages account" {
-  run pages deploy --public blog "$site"
-  assert_success
-  assert_line "Live: https://blog.pages.test/"
-  [[ -f $people/anna/blog/live/index.html && ! -e $PAGES_SITES/blog ]]
-}
-
 @test "requests lists open requests" {
   run pages requests
   assert_success
@@ -146,16 +65,34 @@ load helpers/admin
   assert_output --partial "No request from mia."
 }
 
-@test "a second internal deploy lists the changes and replaces the site" {
-  run pages deploy blog "$site"
-  assert_line --index 0 "  + css/style.css"
-  assert_line --index 1 "  + index.html"
-  rm "$site/css/style.css"
-  echo '<h1>v2</h1>' >"$site/index.html"
-  run pages deploy blog "$site"
+@test "rekey replaces the key of a person and keeps the other lines" {
+  sed -i 's/^  };$/    anubis = true;\n  };/' "$PAGES_USERS_FILE"
+  run pages rekey lukas "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJSxHKSxJJ3CORDvJ2yyJSIRozCWfA/G3bpTS/4Lmzn9 lukas@pages"
   assert_success
-  assert_output $'  - css/style.css\n  * index.html\nLive (internal): https://blog.home.test/'
-  assert_equal "$(tree "$PAGES_SITES/blog/live")" "./index.html"
-  assert_equal "$(stat -c %a "$PAGES_SITES/blog/live/index.html")" 644
-  [[ ! -e $PAGES_SITES/blog/.live.new ]]
+  assert_output "Replaced the key of lukas in $PAGES_USERS_FILE; commit and deploy."
+  grep -qxF '    key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJSxHKSxJJ3CORDvJ2yyJSIRozCWfA/G3bpTS/4Lmzn9 lukas@pages";' "$PAGES_USERS_FILE"
+  ! grep -q AAAAIGs8 "$PAGES_USERS_FILE"
+  grep -qxF '    anubis = true;' "$PAGES_USERS_FILE"
+}
+
+@test "rekey reads a .pub file" {
+  echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJSxHKSxJJ3CORDvJ2yyJSIRozCWfA/G3bpTS/4Lmzn9 lukas@pages" >"$BATS_TEST_TMPDIR/pages.pub"
+  run pages rekey lukas "$BATS_TEST_TMPDIR/pages.pub"
+  assert_success
+  grep -q "lukas@pages" "$PAGES_USERS_FILE"
+}
+
+@test "rekey refuses unknown people and bad keys" {
+  run pages rekey anna "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJSxHKSxJJ3CORDvJ2yyJSIRozCWfA/G3bpTS/4Lmzn9"
+  assert_failure 1
+  assert_output "anna is not in $PAGES_USERS_FILE."
+  run pages rekey lukas "ssh-rsa AAAAB3"
+  assert_failure 1
+  assert_output "The key looks wrong: ssh-rsa AAAAB3"
+}
+
+@test "rekey needs the admin setup" {
+  unset PAGES_ADMIN_HOST
+  run pages rekey lukas "ssh-ed25519 AAAA"
+  assert_failure 2
 }

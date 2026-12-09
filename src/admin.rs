@@ -172,3 +172,59 @@ pub fn reject(app: &App, args: &[String]) -> Res {
     say(&format!("Rejected {person}."));
     Ok(())
 }
+
+pub fn rekey(app: &App, args: &[String]) -> Res {
+    if app.cfg.admin_host.is_empty() || args.len() != 2 {
+        return Err(app.cfg.usage());
+    }
+    let person = &args[0];
+    check_person(person)?;
+    let key = if Path::new(&args[1]).is_file() {
+        fs::read_to_string(&args[1])
+            .map_err(|error| die(format!("Cannot read {}: {error}", args[1])))?
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    } else {
+        args[1].trim().to_string()
+    };
+    if !valid_key(&key) {
+        return Err(die(format!("The key looks wrong: {key}")));
+    }
+    let users_file = &app.cfg.users_file;
+    if users_file.is_empty() || !Path::new(users_file).is_file() {
+        return Err(die("PAGES_USERS_FILE is not set."));
+    }
+    let users = fs::read_to_string(users_file)
+        .map_err(|error| die(format!("Cannot read {users_file}: {error}")))?;
+    let start = format!("  {person} = {{");
+    let mut inside = false;
+    let mut replaced = false;
+    let mut out = String::new();
+    for line in users.lines() {
+        if line == start {
+            inside = true;
+        } else if inside && line.starts_with("  }") {
+            inside = false;
+        } else if inside && !replaced && line.starts_with("    key = \"") {
+            out.push_str(&format!("    key = \"{key}\";\n"));
+            replaced = true;
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    if !replaced {
+        return Err(die(format!("{person} is not in {users_file}.")));
+    }
+    let new_path = format!("{users_file}.new");
+    fs::write(&new_path, out)
+        .and_then(|()| fs::rename(&new_path, users_file))
+        .map_err(|error| die(format!("Cannot write {users_file}: {error}")))?;
+    say(&format!(
+        "Replaced the key of {person} in {users_file}; commit and deploy."
+    ));
+    Ok(())
+}
