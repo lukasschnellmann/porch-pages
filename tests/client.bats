@@ -10,10 +10,35 @@ load helpers/common
   refute_remote
 }
 
-@test "unknown command prints usage" {
+@test "unknown command says so and prints usage" {
   run pages frobnicate
   assert_failure 2
+  assert_line --index 0 "Unknown command 'frobnicate'."
   assert_output --partial "Usage:"
+}
+
+@test "help prints usage and succeeds" {
+  for flag in --help -h help; do
+    run pages "$flag"
+    assert_success
+    assert_line --index 0 "Usage:"
+  done
+}
+
+@test "without PAGES_HOST it says what to set" {
+  unset PAGES_HOST
+  run pages list
+  assert_failure 1
+  assert_output --partial "PAGES_HOST is not set."
+  run cat "$stubs/calls"
+  assert_output ""
+}
+
+@test "a failed connection explains the first connection and the ssh config" {
+  echo 255 >"$stubs/exits/list"
+  run pages list
+  assert_failure 255
+  assert_output --partial "Could not connect to pages-test. On the first connection, run \`ssh pages-test\` once"
 }
 
 @test "usage hides admin commands without admin host" {

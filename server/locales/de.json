@@ -25,6 +25,8 @@
   "page.setup.powershell": "In PowerShell:",
   "page.setup.terminal": "Danach ein neues Terminal öffnen; <code>pages</code> funktioniert dann in PowerShell, der Eingabeaufforderung und Git Bash.",
   "page.setup.config": "Zum Schluss in <code>~/.ssh/config</code> eintragen (unter Windows <code>%USERPROFILE%\\.ssh\\config</code>), mit deinem Benutzernamen statt <code>NAME</code>:",
+  "page.setup.host": "Dann <code>pages</code> sagen, welcher Eintrag gilt (danach ein neues Terminal öffnen):",
+  "page.setup.host.windows": "Unter Windows in PowerShell:",
   "page.setup.fingerprint": "Danach einmal <code>ssh {domain}</code> ausführen und den Fingerabdruck bestätigen. Er muss lauten:",
   "page.setup.fingerprint.note": "<code>pages</code> selbst fragt nicht danach und klappt erst nach diesem Schritt.",
   "page.upload.title": "4. Hochladen",
@@ -34,7 +36,6 @@
   "page.upload.list": "Eigene Seiten und belegter Platz",
   "page.upload.remove": "Seite löschen",
   "page.upload.note": "Ein Ordner braucht eine <code>index.html</code>.",
-  "page.by": "von",
   "request.back": "Zurück",
   "request.notfound.title": "Nicht gefunden",
   "request.notfound": "Diese Adresse gibt es nicht.",
@@ -59,6 +60,6 @@
   "request.sent": "Danke! Sobald der Zugang für {name} bereit ist, bekommst du eine E-Mail.",
   "request.useform": "Bitte das Formular verwenden.",
   "mail.subject": "Dein Zugang für Pages ist bereit",
-  "mail.body": "Hallo {name}\n\nDein Zugang für Pages ist freigeschaltet. So richtest du ihn ein:\n\n1. Programm herunterladen (braucht nur ssh), hier für Linux:\n\n   mkdir -p ~/.local/bin\n   curl -fLo ~/.local/bin/pages https://github.com/lukasschnellmann/porch-pages/releases/download/v{version}/pages-x86_64-linux\n   chmod +x ~/.local/bin/pages\n\n   Für macOS und Windows steht die Anleitung unter https://{domain}/{lang}/#programm\n\n2. In ~/.ssh/config eintragen:\n\n   Host {domain}\n     Port {port}\n     User pages-{name}\n     IdentityFile ~/.ssh/pages\n     IdentitiesOnly yes\n\n3. Einmal \"ssh {domain}\" ausführen und den Fingerabdruck bestätigen.\n   Er muss lauten: {fingerprint}\n   Das Programm pages fragt nicht danach und klappt erst nach diesem Schritt.\n\n4. Hochladen:\n\n   pages preview blog ./public   Vorschau unter einer geheimen Adresse\n   pages release blog            veröffentlichen unter https://blog.{domain}\n\nDu hast {quota} MiB Platz.{anubis} Die ganze Anleitung steht unter https://{domain}/{lang}/\n\nDiese Nachricht wurde automatisch verschickt. Deine E-Mail-Adresse ist jetzt gelöscht.\nBei Fragen antworte einfach auf diese E-Mail.\n",
+  "mail.body": "Hallo {name}\n\nDein Zugang für Pages ist freigeschaltet. So richtest du ihn ein:\n\n1. Programm herunterladen (braucht nur ssh), hier für Linux:\n\n   mkdir -p ~/.local/bin\n   curl -fLo ~/.local/bin/pages https://github.com/lukasschnellmann/porch-pages/releases/download/v{version}/pages-x86_64-linux\n   chmod +x ~/.local/bin/pages\n\n   Für macOS und Windows steht die Anleitung unter https://{domain}/{lang}/#programm\n\n2. In ~/.ssh/config eintragen:\n\n   Host {domain}\n     Port {port}\n     User pages-{name}\n     IdentityFile ~/.ssh/pages\n     IdentitiesOnly yes\n\n   Und pages diesen Eintrag nennen:\n\n   echo 'export PAGES_HOST={domain}' >>~/.profile\n\n3. Einmal \"ssh {domain}\" ausführen und den Fingerabdruck bestätigen.\n   Er muss lauten: {fingerprint}\n   Das Programm pages fragt nicht danach und klappt erst nach diesem Schritt.\n\n4. Hochladen:\n\n   pages preview blog ./public   Vorschau unter einer geheimen Adresse\n   pages release blog            veröffentlichen unter https://blog.{domain}\n\nDu hast {quota} MiB Platz.{anubis} Die ganze Anleitung steht unter https://{domain}/{lang}/\n\nDiese Nachricht wurde automatisch verschickt. Deine E-Mail-Adresse ist jetzt gelöscht.\nBei Fragen antworte einfach auf diese E-Mail.\n",
   "mail.anubis": " Besucher deiner Seiten lösen zuerst kurz eine Prüfung, das hält KI-Scraper fern."
 }

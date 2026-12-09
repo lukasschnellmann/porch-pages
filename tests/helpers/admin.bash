@@ -6,15 +6,16 @@ setup() {
   setup_e2e
   export PAGES_ADMIN_HOST=admin-test
   homelab=$BATS_TEST_TMPDIR/homelab
-  export PAGES_REQUESTS=$homelab/requests PAGES_USERS_FILE=$BATS_TEST_TMPDIR/pages-users.nix
+  export PAGES_REQUESTS=$homelab/requests PAGES_USERS_FILE=$BATS_TEST_TMPDIR/pages-users.json
   mkdir -p "$PAGES_REQUESTS"
-  cat >"$PAGES_USERS_FILE" <<'NIX'
+  cat >"$PAGES_USERS_FILE" <<'JSON'
 {
-  lukas = {
-    key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGs8uZ5mRWSY1oBUFdjWw2zcYyjuIAeTYHKyFj0DBfHQ lukas";
-  };
+  "olivia": {
+    "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGs8uZ5mRWSY1oBUFdjWw2zcYyjuIAeTYHKyFj0DBfHQ olivia",
+    "internal": true
+  }
 }
-NIX
+JSON
 }
 
 request() {

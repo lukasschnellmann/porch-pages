@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use chrono::{Local, TimeZone};
-use serde_json::{Deserializer, Value};
+use serde_json::{Deserializer, Map, Value};
 
 use crate::App;
 use crate::ssh::Out;
@@ -69,24 +69,32 @@ pub fn requests(app: &App, args: &[String]) -> Res {
     Ok(())
 }
 
-fn insert_before_closing_brace(content: &str, block: &str) -> String {
-    let lines: Vec<&str> = content.lines().collect();
-    let last = lines
-        .iter()
-        .rposition(|line| line.starts_with('}'))
-        .unwrap_or(0);
-    let mut out = String::new();
-    for line in &lines[..last] {
-        out.push_str(line);
-        out.push('\n');
+fn users_file(app: &App) -> Res<&str> {
+    let users_file = app.cfg.users_file.as_str();
+    if users_file.is_empty() || !Path::new(users_file).is_file() {
+        return Err(die("PAGES_USERS_FILE is not set."));
     }
-    out.push_str(block);
-    out.push('\n');
-    for line in &lines[last..] {
-        out.push_str(line);
-        out.push('\n');
+    Ok(users_file)
+}
+
+fn read_users(users_file: &str) -> Res<Map<String, Value>> {
+    let content = fs::read_to_string(users_file)
+        .map_err(|error| die(format!("Cannot read {users_file}: {error}")))?;
+    match serde_json::from_str(&content) {
+        Ok(Value::Object(users)) => Ok(users),
+        Ok(_) => Err(die(format!("{users_file} is not a JSON object."))),
+        Err(error) => Err(die(format!("{users_file} is not valid JSON: {error}"))),
     }
-    out
+}
+
+fn write_users(users_file: &str, users: Map<String, Value>) -> Res {
+    let mut content = serde_json::to_string_pretty(&Value::Object(users))
+        .map_err(|error| die(format!("Cannot write {users_file}: {error}")))?;
+    content.push('\n');
+    let new_path = format!("{users_file}.new");
+    fs::write(&new_path, content)
+        .and_then(|()| fs::rename(&new_path, users_file))
+        .map_err(|error| die(format!("Cannot write {users_file}: {error}")))
 }
 
 pub fn approve(app: &App, args: &[String]) -> Res {
@@ -95,16 +103,9 @@ pub fn approve(app: &App, args: &[String]) -> Res {
     }
     let person = &args[0];
     check_person(person)?;
-    let users_file = &app.cfg.users_file;
-    if users_file.is_empty() || !Path::new(users_file).is_file() {
-        return Err(die("PAGES_USERS_FILE is not set."));
-    }
-    let users = fs::read_to_string(users_file)
-        .map_err(|error| die(format!("Cannot read {users_file}: {error}")))?;
-    if users
-        .lines()
-        .any(|line| line.starts_with(&format!("  {person} = ")))
-    {
+    let users_file = users_file(app)?;
+    let mut users = read_users(users_file)?;
+    if users.contains_key(person) {
         return Err(die(format!("{person} is already in {users_file}.")));
     }
     let requests = &app.cfg.requests;
@@ -123,15 +124,13 @@ pub fn approve(app: &App, args: &[String]) -> Res {
     if !valid_key(&key) {
         return Err(die(format!("The key of {person} looks wrong: {key}")));
     }
-    let block = if wants_anubis(&request) {
-        format!("  {person} = {{\n    key = \"{key}\";\n    anubis = true;\n  }};")
-    } else {
-        format!("  {person} = {{\n    key = \"{key}\";\n  }};")
-    };
-    let new_path = format!("{users_file}.new");
-    fs::write(&new_path, insert_before_closing_brace(&users, &block))
-        .and_then(|()| fs::rename(&new_path, users_file))
-        .map_err(|error| die(format!("Cannot write {users_file}: {error}")))?;
+    let mut user = Map::new();
+    user.insert("key".to_string(), Value::String(key));
+    if wants_anubis(&request) {
+        user.insert("anubis".to_string(), Value::Bool(true));
+    }
+    users.insert(person.to_string(), Value::Object(user));
+    write_users(users_file, users)?;
 
     if text(&request, "email").is_empty() {
         app.admin(&[&format!("rm -f {requests}/{person}.json")], Out::Inherit)?;
@@ -193,36 +192,13 @@ pub fn rekey(app: &App, args: &[String]) -> Res {
     if !valid_key(&key) {
         return Err(die(format!("The key looks wrong: {key}")));
     }
-    let users_file = &app.cfg.users_file;
-    if users_file.is_empty() || !Path::new(users_file).is_file() {
-        return Err(die("PAGES_USERS_FILE is not set."));
-    }
-    let users = fs::read_to_string(users_file)
-        .map_err(|error| die(format!("Cannot read {users_file}: {error}")))?;
-    let start = format!("  {person} = {{");
-    let mut inside = false;
-    let mut replaced = false;
-    let mut out = String::new();
-    for line in users.lines() {
-        if line == start {
-            inside = true;
-        } else if inside && line.starts_with("  }") {
-            inside = false;
-        } else if inside && !replaced && line.starts_with("    key = \"") {
-            out.push_str(&format!("    key = \"{key}\";\n"));
-            replaced = true;
-            continue;
-        }
-        out.push_str(line);
-        out.push('\n');
-    }
-    if !replaced {
+    let users_file = users_file(app)?;
+    let mut users = read_users(users_file)?;
+    let Some(Value::Object(user)) = users.get_mut(person) else {
         return Err(die(format!("{person} is not in {users_file}.")));
-    }
-    let new_path = format!("{users_file}.new");
-    fs::write(&new_path, out)
-        .and_then(|()| fs::rename(&new_path, users_file))
-        .map_err(|error| die(format!("Cannot write {users_file}: {error}")))?;
+    };
+    user.insert("key".to_string(), Value::String(key));
+    write_users(users_file, users)?;
     say(&format!(
         "Replaced the key of {person} in {users_file}; commit and deploy."
     ));

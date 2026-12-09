@@ -133,6 +133,11 @@ Invoke-WebRequest https://github.com/lukasschnellmann/porch-pages/releases/downl
   User pages-NAME
   IdentityFile ~/.ssh/pages
   IdentitiesOnly yes</code></pre>
+  <p>{{page.setup.host}}</p>
+  <pre><code>echo 'export PAGES_HOST={domain}' >>~/.profile</code></pre>
+  <p class="note">{{page.setup.host.windows}}</p>
+  <pre><code>[Environment]::SetEnvironmentVariable("PAGES_HOST", "{domain}", "User")</code></pre>
+
   <p>{{page.setup.fingerprint}}<br>
   <code>{fingerprint}</code></p>
   <p class="note">{{page.setup.fingerprint.note}}</p>
@@ -148,7 +153,7 @@ Invoke-WebRequest https://github.com/lukasschnellmann/porch-pages/releases/downl
   <p class="note">{{page.upload.note}}</p>
 
   <footer>pages <a href="https://github.com/lukasschnellmann/porch-pages/releases/tag/v{version}">{version}</a>
-  {{page.by}} Lukas Schnellmann · <a href="https://github.com/lukasschnellmann/porch-pages">GitHub</a> · MIT</footer>
+  · <a href="https://github.com/lukasschnellmann/porch-pages">GitHub</a> · MIT</footer>
 </main>
 </body>
 </html>

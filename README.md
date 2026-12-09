@@ -121,10 +121,17 @@ The package includes completions for fish.
      IdentitiesOnly yes
    ```
 
-4. Run `ssh <domain>` once and compare the fingerprint ssh shows with the one on the form page.
+4. Tell `pages` which entry to use, in `~/.profile` or your shell's startup file:
+
+   ```sh
+   export PAGES_HOST=<domain>
+   ```
+
+   On Windows: `[Environment]::SetEnvironmentVariable("PAGES_HOST", "<domain>", "User")`.
+5. Run `ssh <domain>` once and compare the fingerprint ssh shows with the one on the form page.
    `pages` never asks about unknown hosts and fails until the key is accepted.
 
-`PAGES_HOST` overrides the SSH destination. `PAGES_SSH_COMMAND` replaces `ssh`, for example `ssh -i ~/.ssh/other`; a path with
+`PAGES_SSH_COMMAND` replaces `ssh`, for example `ssh -i ~/.ssh/other`; a path with
 spaces goes in double quotes.
 
 ## Under the hood
@@ -239,7 +246,7 @@ sequenceDiagram
   P->>F: name, e-mail, ed25519 key, Anubis choice
   F->>F: validate, store /var/lib/pages-requests/<name>.json
   A->>F: pages requests (over SSH)
-  A->>N: pages approve <name> adds the person to pages-users.nix
+  A->>N: pages approve <name> adds the person to pages-users.json
   A->>N: commit and deploy: account, key, quota
   W->>P: welcome mail with the setup steps, then delete the address
 ```
@@ -273,12 +280,24 @@ The admin commands use a full SSH login on the homelab:
 
 | Variable | Meaning |
 | --- | --- |
-| `PAGES_HOST` | SSH destination of the own pages account |
+| `PAGES_HOST` | SSH destination of the own pages account; required |
 | `PAGES_ADMIN_HOST` | Full login on the homelab; enables `requests`, `approve`, `reject`, `rekey` |
-| `PAGES_USERS_FILE` | File `pages approve` and `pages rekey` change |
+| `PAGES_USERS_FILE` | JSON file `pages approve` and `pages rekey` change |
 | `PAGES_REQUESTS` | Folder with the access requests on the homelab |
 
 `pages rekey <person> <key|file.pub>` replaces a person's key in that file; commit and deploy.
+
+The users file is a JSON object with one entry per person; the NixOS configuration reads it with
+`builtins.fromJSON`. Other fields of an entry, such as `quota` or `internal`, stay as they are:
+
+```json
+{
+  "mia": {
+    "key": "ssh-ed25519 AAAA… mia@laptop",
+    "anubis": true
+  }
+}
+```
 
 ### Running the server
 

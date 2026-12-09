@@ -30,7 +30,7 @@ fn var(name: &str, default: &str) -> String {
 impl Config {
     fn from_env() -> Config {
         Config {
-            host: var("PAGES_HOST", "pages.schnellmanns.ch"),
+            host: var("PAGES_HOST", ""),
             admin_host: var("PAGES_ADMIN_HOST", ""),
             requests: var("PAGES_REQUESTS", "/var/lib/pages-requests"),
             users_file: var("PAGES_USERS_FILE", ""),
@@ -38,8 +38,13 @@ impl Config {
     }
 
     fn usage(&self) -> Fail {
+        eprint!("{}", self.usage_text());
+        Fail(2)
+    }
+
+    fn usage_text(&self) -> String {
         let mut text = String::from(
-            "Usage:\n  pages deploy  <name> <folder|file.html>   go live directly\n  pages preview <name> <folder|file.html>   upload to the secret preview\n  pages release <name>                      preview goes live\n  pages rotate  <name>                      new preview URL\n  pages remove  <name>                      delete site and preview\n  pages list | pages ls\n  pages --version\n",
+            "Usage:\n  pages deploy  <name> <folder|file.html>   go live directly\n  pages preview <name> <folder|file.html>   upload to the secret preview\n  pages release <name>                      preview goes live\n  pages rotate  <name>                      new preview URL\n  pages remove  <name>                      delete site and preview\n  pages list | pages ls\n  pages --version | pages --help\n",
         );
         if !self.admin_host.is_empty() {
             text.push_str(
@@ -47,10 +52,9 @@ impl Config {
             );
         }
         text.push_str(
-            "\n--internal works with deploy, preview, release, rotate and remove: the internal site\n(LAN and tailnet), if your account may publish them.\n",
+            "\n--internal works with deploy, preview, release, rotate and remove: the internal site\n(LAN and tailnet), if your account may publish them.\nPAGES_HOST names the Host entry of your pages account in ~/.ssh/config.\n",
         );
-        eprint!("{text}");
-        Fail(2)
+        text
     }
 }
 
@@ -61,6 +65,11 @@ pub struct App {
 
 impl App {
     fn remote(&self, args: &[&str], out: Out) -> Res<String> {
+        if self.cfg.host.is_empty() {
+            return Err(die(
+                "PAGES_HOST is not set. Set it to the Host of your pages account in ~/.ssh/config, for example: export PAGES_HOST=pages.example.com",
+            ));
+        }
         self.ssh.run(&self.cfg.host, args, None, out)
     }
 
@@ -231,7 +240,10 @@ fn run(app: &App, command: &str, args: &[String]) -> Res {
         "approve" => admin::approve(app, args),
         "reject" => admin::reject(app, args),
         "rekey" => admin::rekey(app, args),
-        _ => Err(app.cfg.usage()),
+        _ => {
+            eprintln!("Unknown command '{command}'.");
+            Err(app.cfg.usage())
+        }
     }
 }
 
@@ -244,6 +256,10 @@ fn main() -> ExitCode {
     let Some(command) = args.first().cloned() else {
         return ExitCode::from(cfg.usage().0 as u8);
     };
+    if matches!(command.as_str(), "--help" | "-h" | "help") {
+        print!("{}", cfg.usage_text());
+        return ExitCode::SUCCESS;
+    }
     if command == "--version" {
         say(&format!("pages {VERSION}"));
         return ExitCode::SUCCESS;

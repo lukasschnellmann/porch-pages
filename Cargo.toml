@@ -1,6 +1,6 @@
 [package]
 name = "pages"
-version = "2.1.0"
+version = "2.2.0"
 edition = "2024"
 description = "Publish static sites to a homelab over SSH"
 license = "MIT"
@@ -8,7 +8,7 @@ repository = "https://github.com/lukasschnellmann/porch-pages"
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [profile.release]
 lto = true

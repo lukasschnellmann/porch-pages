@@ -197,7 +197,7 @@ mod tests {
     #[test]
     fn keys() {
         assert!(valid_key(
-            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGs8uZ5mRWSY1oBUFdjWw2zcYyjuIAeTYHKyFj0DBfHQ lukas"
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGs8uZ5mRWSY1oBUFdjWw2zcYyjuIAeTYHKyFj0DBfHQ olivia"
         ));
         assert!(valid_key("ssh-ed25519 AAAA=="));
         assert!(valid_key("ssh-ed25519 AAAA mia@laptop"));

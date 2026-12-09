@@ -25,6 +25,8 @@
   "page.setup.powershell": "In PowerShell:",
   "page.setup.terminal": "Then open a new terminal; <code>pages</code> works in PowerShell, the command prompt and Git Bash.",
   "page.setup.config": "Finally, add this to <code>~/.ssh/config</code> (on Windows <code>%USERPROFILE%\\.ssh\\config</code>), with your user name instead of <code>NAME</code>:",
+  "page.setup.host": "Then tell <code>pages</code> which entry to use (open a new terminal afterwards):",
+  "page.setup.host.windows": "On Windows, in PowerShell:",
   "page.setup.fingerprint": "Then run <code>ssh {domain}</code> once and confirm the fingerprint. It must be:",
   "page.setup.fingerprint.note": "<code>pages</code> itself does not ask and only works after this step.",
   "page.upload.title": "4. Upload",
@@ -34,7 +36,6 @@
   "page.upload.list": "Your sites and the space they use",
   "page.upload.remove": "Delete a site",
   "page.upload.note": "A folder needs an <code>index.html</code>.",
-  "page.by": "by",
   "request.back": "Back",
   "request.notfound.title": "Not found",
   "request.notfound": "This address does not exist.",
@@ -59,6 +60,6 @@
   "request.sent": "Thank you! You get an e-mail as soon as the access for {name} is ready.",
   "request.useform": "Please use the form.",
   "mail.subject": "Your access to Pages is ready",
-  "mail.body": "Hello {name}\n\nYour access to Pages is ready. To set it up:\n\n1. Download the program (it only needs ssh), here for Linux:\n\n   mkdir -p ~/.local/bin\n   curl -fLo ~/.local/bin/pages https://github.com/lukasschnellmann/porch-pages/releases/download/v{version}/pages-x86_64-linux\n   chmod +x ~/.local/bin/pages\n\n   For macOS and Windows, see https://{domain}/{lang}/#programm\n\n2. Add this to ~/.ssh/config:\n\n   Host {domain}\n     Port {port}\n     User pages-{name}\n     IdentityFile ~/.ssh/pages\n     IdentitiesOnly yes\n\n3. Run \"ssh {domain}\" once and confirm the fingerprint.\n   It must be: {fingerprint}\n   The pages program does not ask and only works after this step.\n\n4. Upload:\n\n   pages preview blog ./public   preview at a secret address\n   pages release blog            publish at https://blog.{domain}\n\nYou have {quota} MiB of space.{anubis} The full guide is at https://{domain}/{lang}/\n\nThis message was sent automatically. Your e-mail address has now been deleted.\nIf you have questions, just reply to this e-mail.\n",
+  "mail.body": "Hello {name}\n\nYour access to Pages is ready. To set it up:\n\n1. Download the program (it only needs ssh), here for Linux:\n\n   mkdir -p ~/.local/bin\n   curl -fLo ~/.local/bin/pages https://github.com/lukasschnellmann/porch-pages/releases/download/v{version}/pages-x86_64-linux\n   chmod +x ~/.local/bin/pages\n\n   For macOS and Windows, see https://{domain}/{lang}/#programm\n\n2. Add this to ~/.ssh/config:\n\n   Host {domain}\n     Port {port}\n     User pages-{name}\n     IdentityFile ~/.ssh/pages\n     IdentitiesOnly yes\n\n   And tell pages about this entry:\n\n   echo 'export PAGES_HOST={domain}' >>~/.profile\n\n3. Run \"ssh {domain}\" once and confirm the fingerprint.\n   It must be: {fingerprint}\n   The pages program does not ask and only works after this step.\n\n4. Upload:\n\n   pages preview blog ./public   preview at a secret address\n   pages release blog            publish at https://blog.{domain}\n\nYou have {quota} MiB of space.{anubis} The full guide is at https://{domain}/{lang}/\n\nThis message was sent automatically. Your e-mail address has now been deleted.\nIf you have questions, just reply to this e-mail.\n",
   "mail.anubis": " Visitors of your sites first solve a short check, which keeps AI scrapers away."
 }
