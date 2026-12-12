@@ -7,18 +7,19 @@ SERVER=$BATS_TEST_DIRNAME/../server/pages-server.sh
 
 setup_server() {
   root=$BATS_TEST_TMPDIR/srv
-  export people=$root/pages/people
-  export names=$root/pages/names
-  export protected=$root/pages/protected
-  export previews=$root/previews/public
-  export internal_previews=$root/previews/internal
-  export sites=$root/sites
+  export dir=$root/pages
+  people=$dir/public/users
+  names=$dir/public/names
+  protected=$dir/public/protected
+  previews=$dir/public/previews
+  sites=$dir/internal/users
+  internal_names=$dir/internal/names
+  internal_previews=$dir/internal/previews
   export reserved=$root/reserved
   export domain=pages.test
   export internal_domain=home.test
-  mkdir -p "$people/anna" "$people/bob" "$names" "$protected" "$previews" "$internal_previews" "$sites"
+  mkdir -p "$people/anna" "$people/bob" "$names" "$protected" "$previews" "$sites/anna" "$sites/bob" "$internal_names" "$internal_previews"
   echo grafana >"$reserved"
-  chmod g+s "$sites" 2>/dev/null || true
   export pages_files=$BATS_TEST_TMPDIR/pages-files
   {
     echo "#!$(command -v bash)"
@@ -37,8 +38,8 @@ setup_server() {
 }
 
 upload() {
-  local person=$1 scope=$2 name=$3 target=$4 dir=$5
-  (cd "$dir" && find . -type f | LC_ALL=C sort | tar -cf - -T -) | as "$person" upload "$scope" "$name" "$target"
+  local person=$1 scope=$2 name=$3 target=$4 src=$5
+  (cd "$src" && find . -type f | LC_ALL=C sort | tar -cf - -T -) | as "$person" upload "$scope" "$name" "$target"
 }
 
 crafted_tar() {

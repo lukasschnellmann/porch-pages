@@ -1,18 +1,17 @@
 # shellcheck shell=bash
 # Forced command of every pages key: the only thing a person can run on the homelab.
-# people, names, protected, previews, sites, internal_previews, reserved, pages_files, domain and
-# internal_domain are set by mkPagesServer.
+# dir, reserved, pages_files, domain and internal_domain are set by mkPagesServer.
 # Arguments: person, quota (MiB), largest file (MiB), Anubis for the sites (true|false),
 # internal sites allowed (true|false).
 
-: "${people:?}" "${names:?}" "${protected:?}" "${previews:?}" "${sites:?}" "${internal_previews:?}" "${reserved:?}" "${pages_files:?}" "${domain:?}" "${internal_domain:?}"
+: "${dir:?}" "${reserved:?}" "${pages_files:?}" "${domain:?}" "${internal_domain:?}"
 
 me=$1
 quota=$2
 max_file=$3
 anubis=$4
 internal=${5:-false}
-home=$people/$me
+protected=$dir/public/protected
 
 die() {
   echo "$*" >&2
@@ -25,36 +24,34 @@ check_name() {
   [[ $1 != preview ]] || die "'preview' is reserved."
 }
 
-# A public site belongs to whoever claimed its name in $names first.
-owns() {
-  [[ $(readlink "$names/$1" 2>/dev/null) == "../people/$me/$1" ]]
+enter() {
+  base=$dir/$1/users/$me names=$dir/$1/names links=$dir/$1/previews
+  if [[ $1 == public ]]; then site_domain=$domain; else site_domain=$internal_domain; fi
 }
 
-# Sets base, links and site_domain for the scope and checks the name; claim=1 allows new sites.
+# A site belongs to whoever claimed its name in $names first.
+owns() {
+  [[ $(readlink "$names/$1" 2>/dev/null) == "../users/$me/$1" ]]
+}
+
+# Enters the scope and checks the name; claim=1 allows new sites.
 use_scope() {
   local scope=$1 name=$2 claim=${3:-0}
   check_name "$name"
   case $scope in
-    public)
-      base=$home links=$previews site_domain=$domain
-      if ! owns "$name"; then
-        ((claim)) || die "You have no site named '$name'."
-        ln -sT "../people/$me/$name" "$names/$name" 2>/dev/null ||
-          die "'$name' is taken by someone else."
-      fi
-      ;;
+    public) ;;
     internal)
       [[ $internal == true ]] || die "This account cannot publish internal sites."
-      base=$sites links=$internal_previews site_domain=$internal_domain
-      umask 002
-      if ! grep -qxF "$name" "$reserved" 2>/dev/null; then
-        [[ -d $base/$name ]] || ((claim)) || die "No internal site named '$name'."
-      else
-        die "'$name' is taken by a homelab service."
-      fi
+      ! grep -qxF "$name" "$reserved" 2>/dev/null || die "'$name' is taken by a homelab service."
       ;;
     *) die "Scope must be public or internal." ;;
   esac
+  enter "$scope"
+  if ! owns "$name"; then
+    ((claim)) || die "You have no site named '$name'."
+    ln -sT "../users/$me/$name" "$names/$name" 2>/dev/null ||
+      die "'$name' is taken by someone else."
+  fi
 }
 
 check_target() {
@@ -121,10 +118,9 @@ cmd_upload() {
   if [[ $target == live && -d $base/$name/staging ]]; then
     die "'$name' has a preview; it only goes live through 'pages release'."
   fi
-  local new=$base/$name/.$target.new mode=private
-  [[ $1 == public ]] || mode=shared
+  local new=$base/$name/.$target.new
   rm -rf "$new"
-  if ! "$pages_files" extract "$new" "$max_file" "$mode"; then
+  if ! "$pages_files" extract "$new" "$max_file"; then
     cat >/dev/null
     rm -rf "$new"
     exit 1
@@ -198,22 +194,19 @@ list_row() {
 
 cmd_list() {
   [[ $# -eq 0 ]] || die "Usage: list"
-  local link name dir
-  base=$home links=$previews site_domain=$domain
-  for link in "$names"/*; do
-    [[ -L $link ]] || continue
-    name=${link##*/}
-    owns "$name" || continue
-    list_row public "$name"
-  done
-  if [[ $internal == true ]]; then
-    base=$sites links=$internal_previews site_domain=$internal_domain
-    for dir in "$sites"/*/; do
-      name=${dir%/}
-      list_row internal "${name##*/}"
+  local scope link name scopes=(public) homes=()
+  [[ $internal != true ]] || scopes+=(internal)
+  for scope in "${scopes[@]}"; do
+    enter "$scope"
+    [[ ! -d $base ]] || homes+=("$base")
+    for link in "$names"/*; do
+      [[ -L $link ]] || continue
+      name=${link##*/}
+      owns "$name" || continue
+      list_row "$scope" "$name"
     done
-  fi
-  printf 'quota\t%s\t%s MiB\n' "$(du -sh "$home" | cut -f1)" "$quota"
+  done
+  printf 'quota\t%s\t%s MiB\n' "$(du -shc "${homes[@]:-/dev/null}" | tail -n 1 | cut -f1)" "$quota"
 }
 
 cmd_remove() {
@@ -221,8 +214,8 @@ cmd_remove() {
   use_scope "$1" "$2"
   remove_previews "$2"
   rm -rf "${base:?}/$2" || die "Could not remove all files of '$2'."
+  rm -f "$names/$2"
   if [[ $1 == public ]]; then
-    rm -f "$names/$2"
     rm -f "$protected/$2" 2>/dev/null || true
   fi
 }

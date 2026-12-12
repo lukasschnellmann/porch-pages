@@ -8,7 +8,7 @@ load helpers/e2e
   assert_success
   assert_line "Live: https://blog.pages.test/"
   assert_equal "$(tree "$people/anna/blog/live")" $'./css/style.css\n./index.html'
-  assert_link "$names/blog" "../people/anna/blog"
+  assert_link "$names/blog" "../users/anna/blog"
 }
 
 @test "a second deploy replaces the site and drops removed files" {
@@ -59,7 +59,7 @@ load helpers/e2e
   run pages release --internal notes
   assert_success
   assert_line "Live: https://notes.home.test/"
-  assert_equal "$(tree "$sites/notes/live")" $'./css/style.css\n./index.html'
+  assert_equal "$(tree "$sites/anna/notes/live")" $'./css/style.css\n./index.html'
   run pages list
   assert_line --regexp '^notes +internal '
 }

@@ -19,7 +19,7 @@ load helpers/server
   run as anna prepare public blog live
   assert_success
   assert_output "20"
-  assert_link "$names/blog" "../people/anna/blog"
+  assert_link "$names/blog" "../users/anna/blog"
   [[ -d $people/anna/blog/live ]]
   [[ ! -e $protected/blog ]]
 }
@@ -303,16 +303,31 @@ load helpers/server
   assert_output --regexp '^https://[a-z2-7]{26}\.preview\.home\.test/$'
   local id=${output#https://}
   id=${id%%.*}
-  assert_link "$internal_previews/$id" "$sites/notes/staging"
+  assert_link "$internal_previews/$id" "$sites/anna/notes/staging"
   [[ -z $(ls -A "$previews") ]]
   run as_internal anna release internal notes
   assert_output "https://notes.home.test/"
-  [[ -f $sites/notes/live/index.html ]]
+  [[ -f $sites/anna/notes/live/index.html ]]
+  assert_link "$internal_names/notes" "../users/anna/notes"
   [[ ! -e $names/notes ]]
-  assert_equal "$(stat -c %a "$sites/notes/staging/index.html")" 664
-  [[ $(stat -c %a "$sites/notes/staging") =~ ^2?775$ ]]
+  assert_equal "$(stat -c %a "$sites/anna/notes/staging/index.html")" 644
+  assert_equal "$(stat -c %a "$sites/anna/notes/staging")" 755
   as_internal anna remove internal notes
-  [[ ! -e $sites/notes && -z $(ls -A "$internal_previews") ]]
+  [[ ! -e $sites/anna/notes && ! -L $internal_names/notes && -z $(ls -A "$internal_previews") ]]
+}
+
+@test "internal sites belong to whoever claimed the name" {
+  as_internal anna prepare internal notes live
+  run as_internal bob prepare internal notes live
+  assert_failure 1
+  assert_output "'notes' is taken by someone else."
+  run as_internal bob remove internal notes
+  assert_failure 1
+  assert_output "You have no site named 'notes'."
+  [[ -d $sites/anna/notes/live && ! -e $sites/bob/notes ]]
+  run as_internal bob prepare public notes live
+  assert_success
+  assert_link "$names/notes" "../users/bob/notes"
 }
 
 @test "internal names of homelab services are refused" {
@@ -320,7 +335,7 @@ load helpers/server
   assert_failure 1
   assert_output "'grafana' is taken by a homelab service."
   run as_internal anna url internal notes
-  assert_output "No internal site named 'notes'."
+  assert_output "You have no site named 'notes'."
 }
 
 @test "list shows internal rows only when permitted" {

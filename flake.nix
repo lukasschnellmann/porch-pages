@@ -13,13 +13,8 @@
     version = (lib.importTOML ./Cargo.toml).package.version;
 
     mkPagesServer = pkgs: {
-      people,
-      names,
-      protected,
-      previews,
+      dir,
       domain,
-      sites,
-      internalPreviews,
       internalDomain,
       reserved,
     }:
@@ -28,14 +23,9 @@
         runtimeInputs = with pkgs; [coreutils findutils gnugrep util-linux];
         text =
           ''
-            people=${lib.escapeShellArg people}
-            names=${lib.escapeShellArg names}
-            protected=${lib.escapeShellArg protected}
-            previews=${lib.escapeShellArg previews}
+            dir=${lib.escapeShellArg dir}
             pages_files=${pkgs.writers.writePython3 "pages-files" {flakeIgnore = ["E501"];} (builtins.readFile ./server/pages-files.py)}
             domain=${lib.escapeShellArg domain}
-            sites=${lib.escapeShellArg sites}
-            internal_previews=${lib.escapeShellArg internalPreviews}
             internal_domain=${lib.escapeShellArg internalDomain}
             reserved=${lib.escapeShellArg reserved}
           ''
@@ -63,11 +53,7 @@
     mkPagesSetup = pkgs: {
       zfs,
       dir,
-      people,
       dataset,
-      names,
-      protected,
-      previews,
       users,
       taken,
       defaultQuota,
@@ -81,11 +67,7 @@
         text =
           ''
             dir=${lib.escapeShellArg dir}
-            people=${lib.escapeShellArg people}
             dataset=${lib.escapeShellArg dataset}
-            names=${lib.escapeShellArg names}
-            protected=${lib.escapeShellArg protected}
-            previews=${lib.escapeShellArg previews}
             users=${lib.escapeShellArg users}
             taken=${lib.escapeShellArg taken}
             default_quota=${toString defaultQuota}
@@ -211,13 +193,8 @@
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         server = mkPagesServer pkgs {
-          people = "/srv/pages/people";
-          names = "/srv/pages/names";
-          protected = "/srv/pages/protected";
-          previews = "/srv/previews/public";
+          dir = "/srv/pages";
           domain = "pages.example.com";
-          sites = "/srv/sites";
-          internalPreviews = "/srv/previews/internal";
           internalDomain = "home.example.com";
           reserved = "/etc/homelab/reserved-sites";
         };
@@ -238,11 +215,7 @@
         setup = mkPagesSetup pkgs {
           inherit (pkgs) zfs;
           dir = "/srv/pages";
-          people = "/srv/pages/people";
           dataset = "tank/pages";
-          names = "/srv/pages/names";
-          protected = "/srv/pages/protected";
-          previews = "/srv/previews/public";
           users = "/var/lib/pages/users.json";
           taken = "/var/lib/pages/taken";
           defaultQuota = 100;

@@ -15,7 +15,7 @@ setup_e2e() {
   {
     echo "#!$(command -v bash)"
     echo "server=$SERVER"
-    declare -p people names protected previews sites internal_previews reserved pages_files domain internal_domain | sed "s/^declare -x /export /"
+    declare -p dir reserved pages_files domain internal_domain | sed "s/^declare -x /export /"
     cat <<'EOF'
 while [[ $1 == -* ]]; do
   [[ $1 != -o ]] || shift

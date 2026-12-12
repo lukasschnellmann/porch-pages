@@ -146,7 +146,7 @@ flowchart LR
   subgraph homelab[Homelab]
     sshd["sshd :2222"] --> server["pages-server<br/>(forced command)"]
     server --> files["pages-files<br/>(unpack, compare)"]
-    server --> disk[("/srv/pages<br/>/srv/sites<br/>/srv/previews")]
+    server --> disk[("/srv/pages")]
     caddy[Caddy] --> disk
   end
   cli -- "ssh: prepare, upload, release, …" --> sshd
@@ -205,17 +205,17 @@ site can use at most about half of it.
 ### Layout on the homelab
 
 ```
-/srv/pages/people/<person>/<site>/live/      the site; folder pages-<person>:caddy 0750
-/srv/pages/people/<person>/<site>/staging/   its preview
-/srv/pages/names/<site> -> ../people/<person>/<site>     who owns a name; Caddy serves names/<site>/live
-/srv/pages/protected/<site>                  marker: visitors solve an Anubis challenge
-/srv/sites/<site>/{live,staging}/            internal sites; group pages-internal, setgid
-/srv/previews/public/<id> -> /srv/pages/people/<person>/<site>/staging    https://<id>.preview.<domain>/
-/srv/previews/internal/<id> -> /srv/sites/<site>/staging                  https://<id>.preview.<internal domain>/
+/srv/pages/<scope>/users/<person>/<site>/live/      the site; folder pages-<person>:caddy 0750
+/srv/pages/<scope>/users/<person>/<site>/staging/   its preview
+/srv/pages/<scope>/names/<site> -> ../users/<person>/<site>    who owns a name; Caddy serves names/<site>/live
+/srv/pages/<scope>/previews/<id> -> /srv/pages/<scope>/users/<person>/<site>/staging
+/srv/pages/public/protected/<site>                  marker: visitors solve an Anubis challenge
 ```
 
-A name belongs to whoever created its link in `names/` first. `names/`, `protected/` and the
-preview folder have the sticky bit, so people can only remove their own links.
+`<scope>` is `public` (`https://<site>.<domain>/`, previews at `https://<id>.preview.<domain>/`) or
+`internal` (the same on the internal domain). A name belongs to whoever created its link in the
+scope's `names/` first. `names/`, `previews/` and `protected/` have the sticky bit, so people can
+only remove their own links.
 
 ### Isolation
 
@@ -273,10 +273,11 @@ as `en.json`. To add one, copy `en.json` to `<lang>.json`, translate the values 
 ### Internal sites
 
 Accounts whose forced command passes `true` as fifth argument may use the scope `internal`:
-sites in `/srv/sites/<name>/{live,staging}`, served at `https://<name>.<internal domain>` to the
-LAN and tailnet only. Names of homelab services, listed in `/etc/homelab/reserved-sites`, are
-refused, and `preview` is reserved in both scopes. Uploads use the same tar stream and atomic
-swap; files are group-writable, so everyone in `pages-internal` can change every internal site.
+sites in `/srv/pages/internal`, laid out like the public ones and served at
+`https://<name>.<internal domain>` to the LAN and tailnet only. Each name belongs to whoever
+claimed it first, and the files to that person alone. Names of homelab services, listed in
+`/etc/homelab/reserved-sites`, are refused, and `preview` is reserved in both scopes. Internal
+sites count towards the same quota. Accounts that lose `internal` lose their internal sites.
 
 The admin commands use a full SSH login on the homelab:
 
@@ -306,13 +307,8 @@ The flake exports `lib.mkPagesServer`, which builds the forced command with its 
 
 ```nix
 server = inputs.porch-pages.lib.mkPagesServer pkgs {
-  people = "/srv/pages/people";
-  names = "/srv/pages/names";
-  protected = "/srv/pages/protected";
-  previews = "/srv/previews/public";
+  dir = "/srv/pages";
   domain = "pages.example.com";
-  sites = "/srv/sites";
-  internalPreviews = "/srv/previews/internal";
   internalDomain = "home.example.com";
   reserved = "/etc/homelab/reserved-sites";
 };

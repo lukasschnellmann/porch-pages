@@ -13,12 +13,11 @@ def hidden(name):
     return any(part.startswith(".") for part in PurePosixPath(name).parts if part != ".")
 
 
-def extract(dest, max_mib, mode="private"):
+def extract(dest, max_mib):
     limit = int(max_mib) * 1024 * 1024
     dest = Path(dest)
     dest.mkdir()
-    inherited = dest.stat().st_mode & 0o2000
-    dir_mode, file_mode = (0o775 | inherited, 0o664) if mode == "shared" else (0o755, 0o644)
+    dir_mode, file_mode = 0o755, 0o644
     dest.chmod(dir_mode)
     try:
         with tarfile.open(fileobj=sys.stdin.buffer, mode="r|*") as archive:
@@ -69,7 +68,7 @@ def changes(old, new):
 def main():
     commands = {"extract": extract, "changes": changes}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
-        sys.exit("Usage: pages-files extract <dest> <max MiB> [shared] | changes <old> <new>")
+        sys.exit("Usage: pages-files extract <dest> <max MiB> | changes <old> <new>")
     try:
         commands[sys.argv[1]](*sys.argv[2:])
     except Refused as error:
