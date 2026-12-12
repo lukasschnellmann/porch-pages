@@ -304,3 +304,11 @@ load helpers/common
   assert_called "ssh pages-test remove public blog"
   assert_line "Removed blog."
 }
+
+@test "rm is remove" {
+  reply url "https://notes.home.test/"
+  answer y
+  run pages rm --internal notes
+  assert_success
+  assert_called "ssh pages-test remove internal notes"
+}

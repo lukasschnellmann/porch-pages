@@ -34,7 +34,7 @@ the homelab serves it at `https://<name>.<domain>`. Names are first come, first 
 | `pages release <name>` | Show the preview's changes, then make it live |
 | `pages list` / `pages ls` | Sites with their URLs, sizes and the used quota |
 | `pages rotate <name>` | New preview URL; the old one stops working |
-| `pages remove <name>` | Delete a site with its preview |
+| `pages remove <name>` / `pages rm <name>` | Delete a site with its preview |
 | `pages --version` | Print the version |
 
 `--internal` works with `deploy`, `preview`, `release`, `rotate` and `remove` and acts on the

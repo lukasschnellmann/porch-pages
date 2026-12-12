@@ -40,7 +40,7 @@ impl Config {
 
     fn usage_text(&self) -> String {
         let mut text = String::from(
-            "Usage:\n  pages deploy  <name> <folder|file.html>   go live directly\n  pages preview <name> <folder|file.html>   upload to the secret preview\n  pages release <name>                      preview goes live\n  pages rotate  <name>                      new preview URL\n  pages remove  <name>                      delete site and preview\n  pages list | pages ls\n  pages --version | pages --help\n",
+            "Usage:\n  pages deploy  <name> <folder|file.html>   go live directly\n  pages preview <name> <folder|file.html>   upload to the secret preview\n  pages release <name>                      preview goes live\n  pages rotate  <name>                      new preview URL\n  pages remove  <name>                      delete site and preview (or pages rm)\n  pages list | pages ls\n  pages --version | pages --help\n",
         );
         if !self.admin_host.is_empty() {
             text.push_str(
@@ -48,7 +48,7 @@ impl Config {
             );
         }
         text.push_str(
-            "\n--internal works with deploy, preview, release, rotate and remove: the internal site\n(LAN and tailnet), if your account may publish them.\nPAGES_HOST names the Host entry of your pages account in ~/.ssh/config.\n",
+            "\n--internal works with deploy, preview, release, rotate and remove (rm): the internal site\n(LAN and tailnet), if your account may publish them.\nPAGES_HOST names the Host entry of your pages account in ~/.ssh/config.\n",
         );
         text
     }
@@ -230,7 +230,7 @@ fn run(app: &App, command: &str, args: &[String]) -> Res {
         "preview" => cmd_upload(app, args, "preview"),
         "release" => cmd_release(app, args),
         "rotate" => cmd_rotate(app, args),
-        "remove" => cmd_remove(app, args),
+        "remove" | "rm" => cmd_remove(app, args),
         "list" | "ls" => cmd_list(app, args),
         "requests" => admin::requests(app, args),
         "approve" => admin::approve(app, args),
