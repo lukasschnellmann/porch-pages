@@ -53,7 +53,7 @@ for person in "${!quota[@]}"; do
     useradd --system --gid pages ${groups:+--groups "$groups"} --home-dir "$dir/public/users/$person" --no-create-home --shell "$shell" "$account"
     echo "Created $account"
   else
-    usermod --groups "$groups" "$account"
+    usermod --groups "$groups" --shell "$shell" "$account"
     [[ $(getent passwd "$account" | cut -d: -f6) == "$dir/public/users/$person" ]] ||
       usermod --home "$dir/public/users/$person" "$account"
   fi
